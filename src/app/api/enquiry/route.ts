@@ -51,6 +51,8 @@ export async function POST(req: Request) {
     const notify = await notifyTeam({
       subject: `New enquiry from ${body.name}`,
       message: text,
+      fromName: body.name,
+      fromEmail: body.email || undefined,
     });
 
     return NextResponse.json({

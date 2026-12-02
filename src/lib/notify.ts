@@ -3,6 +3,8 @@ import { company, whatsappLink } from "@/data/company";
 export type NotifyPayload = {
   subject: string;
   message: string;
+  fromName?: string;
+  fromEmail?: string;
 };
 
 export type NotifyResult = {
@@ -14,6 +16,49 @@ export type NotifyResult = {
 
 function notifyEmail() {
   return process.env.ENQUIRY_NOTIFY_EMAIL?.trim() || company.email;
+}
+
+/**
+ * Temporary mail bridge via ContentVerse contact API.
+ * Sends to writewith@contentverses.in until Yogo SMTP is ready.
+ */
+async function sendViaContentVerse(payload: NotifyPayload) {
+  const enabled = process.env.CONTENTVERSE_MAIL_BRIDGE !== "0";
+  if (!enabled) return false;
+
+  const endpoint =
+    process.env.CONTENTVERSE_MAIL_URL?.trim() ||
+    "https://contentverse.co.in/api/contact";
+
+  const fromName = (payload.fromName || "Yogo Voyage Guest").slice(0, 120);
+  const fromEmail =
+    payload.fromEmail?.trim() ||
+    process.env.CONTENTVERSE_MAIL_FROM?.trim() ||
+    "noreply@yogovoyage.com";
+
+  const res = await fetch(endpoint, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      name: fromName,
+      email: fromEmail,
+      subject: `[Yogo Voyage] ${payload.subject}`.slice(0, 200),
+      message: payload.message.slice(0, 5000),
+    }),
+  });
+
+  if (!res.ok) {
+    console.error("[notify] contentverse bridge HTTP", res.status);
+    return false;
+  }
+
+  const data = (await res.json().catch(() => null)) as {
+    ok?: boolean;
+    emailed?: boolean;
+  } | null;
+
+  // ContentVerse may save even if SMTP flickers; treat ok as delivered for now
+  return Boolean(data?.ok || data?.emailed);
 }
 
 async function sendViaResend(subject: string, message: string) {
@@ -40,19 +85,20 @@ async function sendViaResend(subject: string, message: string) {
 async function sendViaSmtp(subject: string, message: string) {
   const host = process.env.SMTP_HOST?.trim();
   const user = process.env.SMTP_USER?.trim();
-  const pass = process.env.SMTP_PASS?.trim();
+  const pass = process.env.SMTP_PASS?.trim() || process.env.SMTP_PASSWORD?.trim();
   if (!host || !user || !pass) return false;
 
   const nodemailer = await import("nodemailer");
+  const port = Number(process.env.SMTP_PORT || 465);
   const transporter = nodemailer.createTransport({
     host,
-    port: Number(process.env.SMTP_PORT || 587),
-    secure: process.env.SMTP_SECURE === "true",
+    port,
+    secure: process.env.SMTP_SECURE === "true" || port === 465,
     auth: { user, pass },
   });
 
   await transporter.sendMail({
-    from: process.env.SMTP_FROM?.trim() || user,
+    from: process.env.SMTP_FROM?.trim() || process.env.EMAIL_FROM?.trim() || user,
     to: notifyEmail(),
     subject,
     text: message,
@@ -88,7 +134,7 @@ async function sendViaWhatsAppCloud(message: string) {
 
 /**
  * Notify the team on Email + WhatsApp in one call.
- * Email: Resend or SMTP (server-side).
+ * Email priority: ContentVerse bridge → Resend → SMTP.
  * WhatsApp: Cloud API if configured; always returns wa.me URL for client open.
  */
 export async function notifyTeam(
@@ -103,7 +149,10 @@ export async function notifyTeam(
   let whatsappApiSent = false;
 
   try {
-    emailSent = await sendViaResend(payload.subject, payload.message);
+    emailSent = await sendViaContentVerse(payload);
+    if (!emailSent) {
+      emailSent = await sendViaResend(payload.subject, payload.message);
+    }
     if (!emailSent) {
       emailSent = await sendViaSmtp(payload.subject, payload.message);
     }

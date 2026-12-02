@@ -32,6 +32,8 @@ export async function POST(req: Request) {
     const notify = await notifyTeam({
       subject: `Call back / access request from ${body.name}`,
       message,
+      fromName: body.name,
+      fromEmail: `${phone}@guest.yogovoyage.com`,
     });
 
     return NextResponse.json({
