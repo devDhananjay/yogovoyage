@@ -1,4 +1,10 @@
+import path from "node:path";
 import { PrismaClient } from "@prisma/client";
+
+// Local/dev safety: Prisma crashes hard if DATABASE_URL is missing.
+if (!process.env.DATABASE_URL?.trim()) {
+  process.env.DATABASE_URL = `file:${path.join(process.cwd(), "prisma", "dev.db")}`;
+}
 
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
 
