@@ -76,7 +76,7 @@ module.exports = {
         AUTH_SECRET: "yogovoyage-prod-auth-secret-change-me-please-32",
         UPLOAD_DIR: "/home/ec2-user/YogoVoyage/data/uploads",
         CONTENTVERSE_MAIL_BRIDGE: "1",
-        CONTENTVERSE_MAIL_URL: "https://contentverse.co.in/api/contact",
+        CONTENTVERSE_MAIL_URL: "https://contentverse.co.in/api/partner-mail",
         ENQUIRY_NOTIFY_EMAIL: "info@yogovoyage.com",
       },
     },

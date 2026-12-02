@@ -14,13 +14,17 @@ export type NotifyResult = {
   mailtoUrl: string;
 };
 
+/** Final inbox for every Yogo form submission. */
 function notifyEmail() {
-  return process.env.ENQUIRY_NOTIFY_EMAIL?.trim() || company.email;
+  return (
+    process.env.ENQUIRY_NOTIFY_EMAIL?.trim() ||
+    company.email ||
+    "info@yogovoyage.com"
+  );
 }
 
 /**
- * Temporary mail bridge via ContentVerse contact API.
- * Sends to writewith@contentverses.in until Yogo SMTP is ready.
+ * Send via ContentVerse SMTP, but deliver TO info@yogovoyage.com.
  */
 async function sendViaContentVerse(payload: NotifyPayload) {
   const enabled = process.env.CONTENTVERSE_MAIL_BRIDGE !== "0";
@@ -28,13 +32,14 @@ async function sendViaContentVerse(payload: NotifyPayload) {
 
   const endpoint =
     process.env.CONTENTVERSE_MAIL_URL?.trim() ||
-    "https://contentverse.co.in/api/contact";
+    "https://contentverse.co.in/api/partner-mail";
 
   const fromName = (payload.fromName || "Yogo Voyage Guest").slice(0, 120);
   const fromEmail =
     payload.fromEmail?.trim() ||
     process.env.CONTENTVERSE_MAIL_FROM?.trim() ||
     "noreply@yogovoyage.com";
+  const to = notifyEmail();
 
   const res = await fetch(endpoint, {
     method: "POST",
@@ -44,21 +49,23 @@ async function sendViaContentVerse(payload: NotifyPayload) {
       email: fromEmail,
       subject: `[Yogo Voyage] ${payload.subject}`.slice(0, 200),
       message: payload.message.slice(0, 5000),
+      to,
+      brand: "Yogo Voyage",
     }),
   });
 
   if (!res.ok) {
-    console.error("[notify] contentverse bridge HTTP", res.status);
+    console.error("[notify] contentverse partner-mail HTTP", res.status);
     return false;
   }
 
   const data = (await res.json().catch(() => null)) as {
     ok?: boolean;
     emailed?: boolean;
+    to?: string;
   } | null;
 
-  // ContentVerse may save even if SMTP flickers; treat ok as delivered for now
-  return Boolean(data?.ok || data?.emailed);
+  return Boolean(data?.ok && data?.emailed);
 }
 
 async function sendViaResend(subject: string, message: string) {
@@ -106,7 +113,6 @@ async function sendViaSmtp(subject: string, message: string) {
   return true;
 }
 
-/** Optional WhatsApp Cloud API — silent notify to business number. */
 async function sendViaWhatsAppCloud(message: string) {
   const token = process.env.WHATSAPP_TOKEN?.trim();
   const phoneId = process.env.WHATSAPP_PHONE_NUMBER_ID?.trim();
@@ -133,9 +139,7 @@ async function sendViaWhatsAppCloud(message: string) {
 }
 
 /**
- * Notify the team on Email + WhatsApp in one call.
- * Email priority: ContentVerse bridge → Resend → SMTP.
- * WhatsApp: Cloud API if configured; always returns wa.me URL for client open.
+ * Notify team: ContentVerse SMTP → info@yogovoyage.com (+ WhatsApp link).
  */
 export async function notifyTeam(
   payload: NotifyPayload,
