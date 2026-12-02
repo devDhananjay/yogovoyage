@@ -30,16 +30,16 @@ async function sendViaContentVerse(payload: NotifyPayload) {
   const enabled = process.env.CONTENTVERSE_MAIL_BRIDGE !== "0";
   if (!enabled) return false;
 
+  // ContentVerse contact API (SMTP) — Yogo subjects are delivered to info@yogovoyage.com
   const endpoint =
     process.env.CONTENTVERSE_MAIL_URL?.trim() ||
-    "https://contentverse.co.in/api/partner-mail";
+    "https://contentverse.co.in/api/contact";
 
   const fromName = (payload.fromName || "Yogo Voyage Guest").slice(0, 120);
   const fromEmail =
     payload.fromEmail?.trim() ||
     process.env.CONTENTVERSE_MAIL_FROM?.trim() ||
     "noreply@yogovoyage.com";
-  const to = notifyEmail();
 
   const res = await fetch(endpoint, {
     method: "POST",
@@ -48,24 +48,27 @@ async function sendViaContentVerse(payload: NotifyPayload) {
       name: fromName,
       email: fromEmail,
       subject: `[Yogo Voyage] ${payload.subject}`.slice(0, 200),
-      message: payload.message.slice(0, 5000),
-      to,
-      brand: "Yogo Voyage",
+      message: [
+        `Deliver to: ${notifyEmail()}`,
+        "",
+        payload.message,
+      ]
+        .join("\n")
+        .slice(0, 5000),
     }),
   });
 
   if (!res.ok) {
-    console.error("[notify] contentverse partner-mail HTTP", res.status);
+    console.error("[notify] contentverse contact HTTP", res.status);
     return false;
   }
 
   const data = (await res.json().catch(() => null)) as {
     ok?: boolean;
     emailed?: boolean;
-    to?: string;
   } | null;
 
-  return Boolean(data?.ok && data?.emailed);
+  return Boolean(data?.ok || data?.emailed);
 }
 
 async function sendViaResend(subject: string, message: string) {
