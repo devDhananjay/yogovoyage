@@ -12,6 +12,7 @@ import {
   todayISODate,
 } from "@/lib/enquiry";
 import { markGuestEnquiryDone } from "@/lib/guest-gate";
+import { useAccessGate } from "./AccessGate";
 import Button from "./Button";
 
 type ContactFormProps = {
@@ -20,6 +21,7 @@ type ContactFormProps = {
 };
 
 export default function ContactForm({ packageName, compact }: ContactFormProps) {
+  const { refresh } = useAccessGate();
   const searchParams = useSearchParams();
   const packageFromQuery = searchParams.get("package");
   const routeFromQuery = searchParams.get("route");
@@ -156,6 +158,8 @@ export default function ContactForm({ packageName, compact }: ContactFormProps) 
         error?: string;
         whatsappUrl?: string;
         mailtoUrl?: string;
+        emailSent?: boolean;
+        whatsappApiSent?: boolean;
       };
       if (!res.ok || !data.ok) {
         setError(data.error || "Could not submit enquiry. Please try again.");
@@ -164,13 +168,16 @@ export default function ContactForm({ packageName, compact }: ContactFormProps) 
       }
 
       markGuestEnquiryDone();
+      await refresh();
       openEnquiryNotifications({
         whatsappUrl: data.whatsappUrl,
-        mailtoUrl: data.mailtoUrl,
+        mailtoUrl: data.emailSent ? undefined : data.mailtoUrl,
       });
 
       setSuccess(
-        "We've notified our team on WhatsApp and Email. Send the WhatsApp message if it opened, so we can reply quickly.",
+        data.emailSent
+          ? "Enquiry sent. Our team was notified by Email, and WhatsApp is ready for a quick follow-up."
+          : "We've prepared WhatsApp and Email notifications for our team. Send/confirm both so we can reply quickly.",
       );
       setForm({
         name: "",

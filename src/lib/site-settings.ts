@@ -1,5 +1,6 @@
 import {
   company as staticCompany,
+  seasonalDeals,
   trustStats as staticTrustStats,
 } from "@/data/company";
 import { services as staticServices, whyChooseUs as staticWhy } from "@/data/services";
@@ -52,8 +53,18 @@ export type HomeSectionCopy = {
   description: string;
 };
 
+export type PromoSlide = {
+  id: string;
+  title: string;
+  description: string;
+  tag: string;
+  href: string;
+  image: string;
+};
+
 export type HomeContent = {
   hero: { image: string; alt: string };
+  promoSlides: PromoSlide[];
   international: HomeSectionCopy;
   india: HomeSectionCopy;
   thingsToDo: {
@@ -123,6 +134,14 @@ export const defaultHomeContent = (): HomeContent => ({
       "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=2000&q=85",
     alt: "Sunset beach travel destination",
   },
+  promoSlides: seasonalDeals.map((deal) => ({
+    id: deal.id,
+    title: deal.title,
+    description: deal.description,
+    tag: deal.tag,
+    href: deal.href,
+    image: deal.image,
+  })),
   international: {
     eyebrow: "International",
     title: "International Places & Packages",
@@ -280,6 +299,9 @@ function mergeHome(raw: unknown): HomeContent {
   const h = raw as Partial<HomeContent>;
   return {
     hero: { ...base.hero, ...(h.hero || {}) },
+    promoSlides: Array.isArray(h.promoSlides)
+      ? h.promoSlides
+      : base.promoSlides,
     international: { ...base.international, ...(h.international || {}) },
     india: { ...base.india, ...(h.india || {}) },
     thingsToDo: {

@@ -434,11 +434,11 @@ export default function SiteSettingsEditor({
       <Section
         id="hero"
         title="Home hero"
-        description="Full-bleed image behind the search panel."
+        description="Fallback image alt text (slideshow images are managed below)."
         icon={ImageIcon}
       >
         <ImageField
-          label="Hero background image"
+          label="Fallback hero image"
           value={home.hero.image}
           onChange={(v) =>
             setHome((prev) => ({ ...prev, hero: { ...prev.hero, image: v } }))
@@ -451,6 +451,135 @@ export default function SiteSettingsEditor({
             setHome((prev) => ({ ...prev, hero: { ...prev.hero, alt: v } }))
           }
         />
+      </Section>
+
+      <Section
+        id="promo"
+        title="Promo slideshow"
+        description="Automatic homepage slideshow — add/edit seasonal package promos anytime."
+        icon={ImageIcon}
+      >
+        <div className="flex justify-end">
+          <button
+            type="button"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-brand/30 bg-brand-soft px-3 py-2 text-sm font-semibold text-brand"
+            onClick={() =>
+              setHome((p) => ({
+                ...p,
+                promoSlides: [
+                  ...(p.promoSlides || []),
+                  {
+                    id: `promo-${Date.now()}`,
+                    title: "New promo",
+                    description: "Short seasonal offer description",
+                    tag: "This season",
+                    href: "/packages?category=international",
+                    image:
+                      "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=2000&q=85",
+                  },
+                ],
+              }))
+            }
+          >
+            <Plus className="h-4 w-4" />
+            Add promo slide
+          </button>
+        </div>
+        <div className="space-y-4">
+          {(home.promoSlides || []).map((slide, index) => (
+            <div
+              key={slide.id}
+              className="rounded-2xl border border-stone-200 bg-white p-4"
+            >
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <p className="text-sm font-semibold text-brand">
+                  Slide {index + 1}
+                </p>
+                <button
+                  type="button"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-red-600 hover:underline"
+                  onClick={() =>
+                    setHome((p) => ({
+                      ...p,
+                      promoSlides: p.promoSlides.filter((_, i) => i !== index),
+                    }))
+                  }
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Remove
+                </button>
+              </div>
+              <div className="grid gap-3 md:grid-cols-2">
+                <Field
+                  label="Title"
+                  value={slide.title}
+                  onChange={(v) =>
+                    setHome((p) => {
+                      const promoSlides = [...p.promoSlides];
+                      promoSlides[index] = { ...promoSlides[index], title: v };
+                      return { ...p, promoSlides };
+                    })
+                  }
+                />
+                <Field
+                  label="Tag"
+                  value={slide.tag}
+                  onChange={(v) =>
+                    setHome((p) => {
+                      const promoSlides = [...p.promoSlides];
+                      promoSlides[index] = { ...promoSlides[index], tag: v };
+                      return { ...p, promoSlides };
+                    })
+                  }
+                />
+                <Field
+                  label="Link URL"
+                  value={slide.href}
+                  onChange={(v) =>
+                    setHome((p) => {
+                      const promoSlides = [...p.promoSlides];
+                      promoSlides[index] = { ...promoSlides[index], href: v };
+                      return { ...p, promoSlides };
+                    })
+                  }
+                />
+                <ImageField
+                  label="Slide image"
+                  value={slide.image}
+                  onChange={(v) =>
+                    setHome((p) => {
+                      const promoSlides = [...p.promoSlides];
+                      promoSlides[index] = { ...promoSlides[index], image: v };
+                      return { ...p, promoSlides };
+                    })
+                  }
+                />
+              </div>
+              <div className="mt-3">
+                <Field
+                  label="Description"
+                  value={slide.description}
+                  textarea
+                  onChange={(v) =>
+                    setHome((p) => {
+                      const promoSlides = [...p.promoSlides];
+                      promoSlides[index] = {
+                        ...promoSlides[index],
+                        description: v,
+                      };
+                      return { ...p, promoSlides };
+                    })
+                  }
+                />
+              </div>
+            </div>
+          ))}
+          {(home.promoSlides || []).length === 0 ? (
+            <p className="rounded-xl border border-dashed border-stone-300 px-4 py-6 text-center text-sm text-muted">
+              No promo slides yet. Add one to start the homepage slideshow.
+            </p>
+          ) : null}
+        </div>
       </Section>
 
       <Section

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Montserrat } from "next/font/google";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
+import { AccessGateProvider } from "@/components/AccessGate";
 import CallbackButton from "@/components/CallbackButton";
 import WhatsAppButton from "@/components/WhatsAppButton";
 import { SiteSettingsProvider } from "@/components/SiteSettingsProvider";
@@ -65,11 +66,13 @@ export default async function RootLayout({
         className={`${montserrat.variable} flex min-h-screen flex-col antialiased`}
       >
         <SiteSettingsProvider value={siteSettings}>
-          <Header />
-          <main className="flex-1">{children}</main>
-          <Footer />
-          <CallbackButton />
-          <WhatsAppButton />
+          <AccessGateProvider>
+            <Header />
+            <main className="flex-1">{children}</main>
+            <Footer />
+            <CallbackButton />
+            <WhatsAppButton />
+          </AccessGateProvider>
         </SiteSettingsProvider>
       </body>
     </html>

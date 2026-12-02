@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { company, whatsappLink } from "@/data/company";
 import {
   buildEnquiryMessage,
   isValidEmail,
   isValidIndianMobile,
 } from "@/lib/enquiry";
+import { notifyTeam } from "@/lib/notify";
 
 const schema = z.object({
   name: z.string().trim().min(2),
@@ -48,16 +48,17 @@ export async function POST(req: Request) {
       packageName: body.packageName,
     });
 
-    const notifyEmail =
-      process.env.ENQUIRY_NOTIFY_EMAIL?.trim() || company.email;
-    const mailtoUrl = `mailto:${notifyEmail}?subject=${encodeURIComponent(
-      `New enquiry from ${body.name}`,
-    )}&body=${encodeURIComponent(text)}`;
+    const notify = await notifyTeam({
+      subject: `New enquiry from ${body.name}`,
+      message: text,
+    });
 
     return NextResponse.json({
       ok: true,
-      whatsappUrl: whatsappLink(text),
-      mailtoUrl,
+      whatsappUrl: notify.whatsappUrl,
+      mailtoUrl: notify.emailSent ? undefined : notify.mailtoUrl,
+      emailSent: notify.emailSent,
+      whatsappApiSent: notify.whatsappApiSent,
     });
   } catch {
     return NextResponse.json(

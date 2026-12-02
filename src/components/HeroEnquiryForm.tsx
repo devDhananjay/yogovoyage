@@ -10,9 +10,11 @@ import {
   todayISODate,
 } from "@/lib/enquiry";
 import { markGuestEnquiryDone } from "@/lib/guest-gate";
+import { useAccessGate } from "./AccessGate";
 import Button from "./Button";
 
 export default function HeroEnquiryForm({ className }: { className?: string }) {
+  const { refresh } = useAccessGate();
   const minDate = todayISODate();
   const [form, setForm] = useState({
     name: "",
@@ -73,6 +75,7 @@ export default function HeroEnquiryForm({ className }: { className?: string }) {
         error?: string;
         whatsappUrl?: string;
         mailtoUrl?: string;
+        emailSent?: boolean;
       };
       if (!res.ok || !data.ok) {
         setError(data.error || "Could not submit. Please try again.");
@@ -81,13 +84,16 @@ export default function HeroEnquiryForm({ className }: { className?: string }) {
       }
 
       markGuestEnquiryDone();
+      await refresh();
       openEnquiryNotifications({
         whatsappUrl: data.whatsappUrl,
-        mailtoUrl: data.mailtoUrl,
+        mailtoUrl: data.emailSent ? undefined : data.mailtoUrl,
       });
 
       setSuccess(
-        "We've notified our team on WhatsApp and Email. A travel expert will reply with a free quote.",
+        data.emailSent
+          ? "Quote request sent — our team was emailed and WhatsApp is ready for follow-up."
+          : "We've prepared WhatsApp and Email for our team. Confirm both so we can share your free quote.",
       );
       setForm({
         name: "",

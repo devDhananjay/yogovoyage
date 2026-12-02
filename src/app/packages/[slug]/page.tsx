@@ -6,6 +6,7 @@ import { Check, Clock, MapPin, Pencil, X } from "lucide-react";
 import Button from "@/components/Button";
 import ContactForm from "@/components/ContactForm";
 import EnquiryGateBanner from "@/components/EnquiryGateBanner";
+import PackageEnquireActions from "@/components/PackageEnquireActions";
 import { formatPrice, whatsappLink } from "@/data/company";
 import { getDiscountPercent, getPackageBySlug, packages } from "@/data/packages";
 import { Suspense } from "react";
@@ -72,23 +73,12 @@ export default async function PackageDetailsPage({ params }: Props) {
               </span>
             ) : null}
           </div>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Button href="#enquiry" size="lg" variant="accent">
-              Book / Enquire Now
-            </Button>
-            <Button
-              href={whatsappLink(
-                `Hi! I want to enquire about the ${tour.name} package.`,
-              )}
-              size="lg"
-              variant="outline"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="border-white/40 bg-white/10 text-white hover:bg-white hover:text-foreground"
-            >
-              WhatsApp Enquire
-            </Button>
-          </div>
+          <PackageEnquireActions
+            packageName={tour.name}
+            whatsappHref={whatsappLink(
+              `Hi! I want to enquire about the ${tour.name} package.`,
+            )}
+          />
         </div>
       </section>
 
@@ -265,9 +255,15 @@ export default async function PackageDetailsPage({ params }: Props) {
                   Save {getDiscountPercent(tour)}% on this package
                 </p>
               ) : null}
-              <Button href="#enquiry-form" className="mt-4 w-full">
-                Book / Enquire Now
-              </Button>
+              <div className="mt-4">
+                <PackageEnquireActions
+                  compact
+                  packageName={tour.name}
+                  whatsappHref={whatsappLink(
+                    `Hi! I want to enquire about the ${tour.name} package.`,
+                  )}
+                />
+              </div>
             </div>
             <EnquiryGateBanner packageSlug={tour.slug} />
             <div id="enquiry-form" className="mt-4">

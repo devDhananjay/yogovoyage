@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { company, whatsappLink } from "@/data/company";
 import { isValidIndianMobile } from "@/lib/enquiry";
+import { notifyTeam } from "@/lib/notify";
 
 const schema = z.object({
   name: z.string().trim().min(2),
   phone: z.string().trim(),
   destination: z.string().trim().min(1),
+  silentClientNotify: z.boolean().optional(),
 });
 
 export async function POST(req: Request) {
@@ -21,23 +22,24 @@ export async function POST(req: Request) {
 
     const phone = body.phone.replace(/\s+/g, "");
     const message = [
-      "New Call Back Request — Yogo Voyage",
+      "New Call Back / Guest Access Request — Yogo Voyage",
       "",
       `Name: ${body.name}`,
       `Phone: ${phone}`,
       `Destination: ${body.destination}`,
     ].join("\n");
 
-    const notifyEmail =
-      process.env.ENQUIRY_NOTIFY_EMAIL?.trim() || company.email;
-    const mailtoUrl = `mailto:${notifyEmail}?subject=${encodeURIComponent(
-      `Call back request from ${body.name}`,
-    )}&body=${encodeURIComponent(message)}`;
+    const notify = await notifyTeam({
+      subject: `Call back / access request from ${body.name}`,
+      message,
+    });
 
     return NextResponse.json({
       ok: true,
-      whatsappUrl: whatsappLink(message),
-      mailtoUrl,
+      whatsappUrl: notify.whatsappUrl,
+      mailtoUrl: notify.emailSent ? undefined : notify.mailtoUrl,
+      emailSent: notify.emailSent,
+      whatsappApiSent: notify.whatsappApiSent,
     });
   } catch {
     return NextResponse.json(

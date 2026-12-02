@@ -1,8 +1,11 @@
+"use client";
+
 import Image from "next/image";
 import { Clock, MapPin, Star } from "lucide-react";
 import type { TourPackage } from "@/types";
 import { formatPrice } from "@/data/company";
 import { getDiscountPercent } from "@/data/packages";
+import { GatedButton } from "./AccessGate";
 import Button from "./Button";
 import FavoriteButton from "./FavoriteButton";
 import Reveal from "./Reveal";
@@ -95,14 +98,14 @@ export default function PackageCard({
               <Button href={`/packages/${tour.slug}`} size="sm" className="flex-1">
                 View Details
               </Button>
-              <Button
+              <GatedButton
                 href={`/contact?package=${tour.slug}`}
                 variant="outline"
                 size="sm"
                 className="flex-1"
               >
                 Enquire Now
-              </Button>
+              </GatedButton>
             </div>
             <div className="mt-2">
               <FavoriteButton

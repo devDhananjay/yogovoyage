@@ -45,7 +45,7 @@ export default async function HomePage() {
   return (
     <>
       <section className="relative isolate min-h-[78vh] overflow-hidden md:min-h-[82vh]">
-        <PromoSlideshow />
+        <PromoSlideshow slides={home.promoSlides} />
         <div className="hero-shimmer pointer-events-none absolute inset-0" />
         <div className="pointer-events-none absolute inset-0">
           <div className="float-orb float-orb-2 left-[8%] top-[22%] h-28 w-28 bg-accent/30" />

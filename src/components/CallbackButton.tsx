@@ -6,10 +6,12 @@ import { usePathname } from "next/navigation";
 import { destinations } from "@/data/destinations";
 import { isValidIndianMobile } from "@/lib/enquiry";
 import { markGuestEnquiryDone } from "@/lib/guest-gate";
+import { useAccessGate } from "./AccessGate";
 import Button from "./Button";
 
 export default function CallbackButton() {
   const pathname = usePathname();
+  const { refresh } = useAccessGate();
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ name: "", phone: "", destination: "" });
   const [error, setError] = useState("");
@@ -48,6 +50,7 @@ export default function CallbackButton() {
         error?: string;
         whatsappUrl?: string;
         mailtoUrl?: string;
+        emailSent?: boolean;
       };
       if (!res.ok || !data.ok) {
         setError(data.error || "Could not submit request. Please try again.");
@@ -56,14 +59,19 @@ export default function CallbackButton() {
       }
 
       markGuestEnquiryDone();
+      await refresh();
       if (data.whatsappUrl) {
         window.open(data.whatsappUrl, "_blank", "noopener,noreferrer");
       }
-      if (data.mailtoUrl) {
+      if (!data.emailSent && data.mailtoUrl) {
         window.open(data.mailtoUrl, "_blank", "noopener,noreferrer");
       }
 
-      setSuccess("Request sent. We will call you back shortly.");
+      setSuccess(
+        data.emailSent
+          ? "Request emailed to our team. We will call you back shortly."
+          : "Request sent. Confirm WhatsApp/Email so we can call you back shortly.",
+      );
       setForm({ name: "", phone: "", destination: "" });
     } catch {
       setError("Something went wrong. Please try again.");

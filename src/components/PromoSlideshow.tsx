@@ -3,29 +3,13 @@
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { seasonalDeals } from "@/data/company";
 import { cn } from "@/lib/utils";
+import type { PromoSlide } from "@/lib/site-settings";
 
-export type PromoSlide = {
-  id: string;
-  title: string;
-  description: string;
-  tag: string;
-  href: string;
-  image: string;
-};
-
-const defaultSlides: PromoSlide[] = seasonalDeals.map((deal) => ({
-  id: deal.id,
-  title: deal.title,
-  description: deal.description,
-  tag: deal.tag,
-  href: deal.href,
-  image: deal.image,
-}));
+export type { PromoSlide };
 
 export default function PromoSlideshow({
-  slides = defaultSlides,
+  slides = [],
   intervalMs = 5000,
 }: {
   slides?: PromoSlide[];
