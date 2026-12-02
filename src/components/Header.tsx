@@ -20,9 +20,9 @@ import Logo from "./Logo";
 import SiteSearch from "./SiteSearch";
 
 const topLeftLinks = [
-  { href: "/packages?category=domestic", label: "India Holidays" },
   { href: "/packages?category=international", label: "International" },
-  { href: "/destinations", label: "Destinations" },
+  { href: "/packages?category=domestic", label: "India Holidays" },
+  { href: "/visa", label: "Visa Assistance" },
 ];
 
 const topRightLinks = [
@@ -217,9 +217,9 @@ export default function Header() {
             </Link>
             <SiteSearch />
             <Link
-              href="/destinations"
+              href="/visa"
               className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-stone-100 text-stone-800 transition hover:bg-brand-soft hover:text-brand"
-              aria-label="Browse destinations"
+              aria-label="Visa assistance"
             >
               <Map className="h-4 w-4" />
             </Link>

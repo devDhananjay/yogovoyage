@@ -154,9 +154,15 @@ export default function Footer() {
 
       <div className="border-t border-slate-800">
         <div className="container-page flex flex-col items-center justify-between gap-2 py-5 text-center text-xs text-slate-500 sm:flex-row sm:text-left">
-          <p>
-            © {new Date().getFullYear()} {company.name}. All rights reserved.
-          </p>
+          <div>
+            <p>
+              © {new Date().getFullYear()} {company.name}. All rights reserved.
+            </p>
+            <p className="mt-1 text-slate-400">
+              Parent company: Yogo Voyage Travel Pvt. Ltd. · GSTIN — to be
+              updated after merger
+            </p>
+          </div>
           <p>Crafted for memorable journeys across India & beyond.</p>
         </div>
       </div>

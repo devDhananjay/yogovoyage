@@ -9,9 +9,7 @@ import {
 } from "react";
 import { useRouter } from "next/navigation";
 import {
-  Building2,
   Heart,
-  Plane,
   Sparkles,
   Umbrella,
   Users,
@@ -25,6 +23,7 @@ import {
   Palmtree,
   Search,
   ChevronDown,
+  Plane,
   type LucideIcon,
 } from "lucide-react";
 import { todayISODate } from "@/lib/enquiry";
@@ -32,9 +31,7 @@ import { cn } from "@/lib/utils";
 
 const tabs = [
   { id: "holidays", label: "Holidays", icon: Umbrella },
-  { id: "flights", label: "Flights", icon: Plane },
-  { id: "hotels", label: "Hotels", icon: Building2 },
-  { id: "customize", label: "Customize", icon: Sparkles, badge: "DIY" },
+  { id: "customize", label: "Customize", icon: Sparkles },
   { id: "honeymoon", label: "Honeymoon", icon: Heart },
 ] as const;
 
@@ -258,16 +255,18 @@ export default function HeroSearch({
     [destinations],
   );
 
-  const defaultFrom = domestic[0]?.slug || destinations[0]?.slug || "";
+  const defaultFrom = international[0]?.slug || destinations[0]?.slug || "";
   const defaultTo =
-    domestic.find((d) => d.slug !== defaultFrom)?.slug ||
-    domestic[1]?.slug ||
+    international.find((d) => d.slug !== defaultFrom)?.slug ||
+    international[1]?.slug ||
     destinations[1]?.slug ||
     "";
 
   const [activeTab, setActiveTab] = useState<TabId>("holidays");
   const [tripMode, setTripMode] = useState<TripMode>("oneway");
-  const [scope, setScope] = useState<"domestic" | "international">("domestic");
+  const [scope, setScope] = useState<"domestic" | "international">(
+    "international",
+  );
   const [fromPlace, setFromPlace] = useState(defaultFrom);
   const [toPlace, setToPlace] = useState(defaultTo);
   const [travelDate, setTravelDate] = useState(minDate);
@@ -426,12 +425,10 @@ export default function HeroSearch({
           : null;
     if (tripType) params.set("tripType", tripType);
 
-    if (activeTab === "flights") params.set("service", "flights");
-    if (activeTab === "hotels") params.set("service", "hotels");
     if (activeTab === "holidays") params.set("service", "holidays");
 
     const q = params.toString();
-    router.push(q ? `/packages?${q}` : "/packages");
+    router.push(q ? `/packages?${q}#results` : "/packages#results");
   }
 
   return (
@@ -501,7 +498,7 @@ export default function HeroSearch({
                     : "text-muted hover:bg-stone-50 hover:text-foreground",
                 )}
               >
-                {"badge" in tab && tab.badge ? (
+                {"badge" in tab && typeof tab.badge === "string" ? (
                   <span className="absolute right-0.5 top-0 rounded-full bg-accent px-1 py-0.5 text-[8px] font-bold uppercase text-stone-900 shadow-sm">
                     {tab.badge}
                   </span>

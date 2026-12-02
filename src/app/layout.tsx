@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Montserrat } from "next/font/google";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
+import CallbackButton from "@/components/CallbackButton";
 import WhatsAppButton from "@/components/WhatsAppButton";
 import { SiteSettingsProvider } from "@/components/SiteSettingsProvider";
 import { company } from "@/data/company";
@@ -67,6 +68,7 @@ export default async function RootLayout({
           <Header />
           <main className="flex-1">{children}</main>
           <Footer />
+          <CallbackButton />
           <WhatsAppButton />
         </SiteSettingsProvider>
       </body>

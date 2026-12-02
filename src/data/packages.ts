@@ -1,6 +1,71 @@
-import type { TourPackage } from "@/types";
+import type { PackageFAQ, TourPackage } from "@/types";
 
-export const packages: TourPackage[] = [
+export function commonPackageFaqs(destination: string): PackageFAQ[] {
+  return [
+    {
+      question: "How do I book this package?",
+      answer:
+        "Share your preferred dates and traveller count via enquiry or WhatsApp. We confirm availability, share a quote, and lock the booking with an advance payment.",
+    },
+    {
+      question: "What is the cancellation policy?",
+      answer:
+        "Cancellation charges depend on how close your travel date is and hotel/airline rules. We share the exact policy in your quote before you pay.",
+    },
+    {
+      question: "Are flights included?",
+      answer: `Flights are usually listed under exclusions unless clearly mentioned. We can add domestic or international flights for ${destination} on request.`,
+    },
+    {
+      question: "Can hotels be upgraded or changed?",
+      answer:
+        "Yes. Tell us your preferred category or hotel names and we will revise the package price accordingly.",
+    },
+    {
+      question: "Can the itinerary be customised?",
+      answer:
+        "Absolutely. We can adjust sightseeing pace, add leisure days, or swap experiences based on your group.",
+    },
+    {
+      question: "What payment modes do you accept?",
+      answer:
+        "We accept UPI, bank transfer and major cards. Payment milestones are shared in writing with your confirmation.",
+    },
+    {
+      question: "Do you help with visa?",
+      answer:
+        "For international trips we guide you on tourist visa documents and timelines. Domestic trips need valid government ID only.",
+    },
+    {
+      question: "Is support available during the trip?",
+      answer:
+        "Yes. You get a trip contact for transfers, hotel coordination and on-ground help during working hours and emergencies.",
+    },
+    {
+      question: "How many travellers can join?",
+      answer:
+        "Most packages work for couples, families and small groups. For larger groups we customise vehicles and rooms.",
+    },
+    {
+      question: "When will I receive the final voucher?",
+      answer:
+        "After advance payment and confirmation, we share hotel vouchers, transfer details and day-wise plan before travel.",
+    },
+  ];
+}
+
+function withExpandedFaqs(pkg: TourPackage): TourPackage {
+  const merged = [...pkg.faqs];
+  for (const faq of commonPackageFaqs(pkg.destination)) {
+    if (merged.length >= 10) break;
+    if (!merged.some((item) => item.question === faq.question)) {
+      merged.push(faq);
+    }
+  }
+  return { ...pkg, faqs: merged.slice(0, 10) };
+}
+
+const packageSeed: TourPackage[] = [
   {
     id: "1",
     slug: "goa-beach-bliss",
@@ -928,6 +993,8 @@ export const packages: TourPackage[] = [
     ],
   },
 ];
+
+export const packages: TourPackage[] = packageSeed.map(withExpandedFaqs);
 
 export function getPackageBySlug(slug: string): TourPackage | undefined {
   return packages.find((p) => p.slug === slug);

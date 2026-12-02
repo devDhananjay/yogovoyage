@@ -1,15 +1,15 @@
 import Image from "next/image";
 import { ArrowRight, MessageCircle } from "lucide-react";
 import Button from "@/components/Button";
-import CustomizeTripCTA from "@/components/CustomizeTripCTA";
 import DestinationCard from "@/components/DestinationCard";
-import FindYourWay from "@/components/FindYourWay";
 import GetInspired from "@/components/GetInspired";
 import HeroEnquiryForm from "@/components/HeroEnquiryForm";
 import HeroQuickLinks from "@/components/HeroQuickLinks";
 import HeroSearch from "@/components/HeroSearch";
+import HomeGallery from "@/components/HomeGallery";
 import IconBadge from "@/components/IconBadge";
 import NewsletterForm from "@/components/NewsletterForm";
+import PromoSlideshow from "@/components/PromoSlideshow";
 import SeasonWhenToGo from "@/components/SeasonWhenToGo";
 import SectionHeading from "@/components/SectionHeading";
 import Reveal from "@/components/Reveal";
@@ -17,6 +17,7 @@ import TestimonialCard from "@/components/TestimonialCard";
 import ThingsToDo from "@/components/ThingsToDo";
 import TrendingPackages from "@/components/TrendingPackages";
 import TrustStats from "@/components/TrustStats";
+import VideoReviews from "@/components/VideoReviews";
 import {
   getDomesticDestinations,
   getInternationalDestinations,
@@ -44,17 +45,9 @@ export default async function HomePage() {
   return (
     <>
       <section className="relative isolate min-h-[78vh] overflow-hidden md:min-h-[82vh]">
-        <div className="absolute inset-0">
-          <Image
-            src={home.hero.image}
-            alt={home.hero.alt}
-            fill
-            priority
-            className="hero-kenburns object-cover"
-            sizes="100vw"
-          />
-          <div className="absolute inset-0 bg-gradient-to-b from-stone-950/55 via-stone-950/35 to-stone-950/70" />
-          <div className="hero-shimmer" />
+        <PromoSlideshow />
+        <div className="hero-shimmer pointer-events-none absolute inset-0" />
+        <div className="pointer-events-none absolute inset-0">
           <div className="float-orb float-orb-2 left-[8%] top-[22%] h-28 w-28 bg-accent/30" />
           <div className="float-orb float-orb-3 right-[12%] top-[30%] h-36 w-36 bg-brand/25" />
           <div className="float-orb bottom-[18%] left-[20%] h-20 w-20 bg-white/20" />
@@ -97,12 +90,13 @@ export default async function HomePage() {
         </div>
       </section>
 
+      <HomeGallery />
+
       <ThingsToDo
         eyebrow={home.thingsToDo.eyebrow}
         title={home.thingsToDo.title}
         items={home.thingsToDo.items}
       />
-      <FindYourWay />
       <GetInspired
         eyebrow={home.getInspired.eyebrow}
         title={home.getInspired.title}
@@ -155,17 +149,6 @@ export default async function HomePage() {
           </Reveal>
         </div>
       </section>
-
-      <CustomizeTripCTA
-        eyebrow={home.customizeCta.eyebrow}
-        title={home.customizeCta.title}
-        body={home.customizeCta.body}
-        whatsappHref={buildWhatsappLink(
-          company.whatsapp,
-          `Hi ${company.name}! I want to customise a DIY holiday package.`,
-          company.name,
-        )}
-      />
 
       <section className="section-pad bg-brand-soft">
         <div className="container-page">
@@ -238,6 +221,8 @@ export default async function HomePage() {
           </div>
         </div>
       </section>
+
+      <VideoReviews />
 
       <section className="relative isolate overflow-hidden">
         <div className="absolute inset-0">

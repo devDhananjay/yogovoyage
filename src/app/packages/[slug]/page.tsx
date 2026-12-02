@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import Image from "next/image";
+import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Clock, MapPin } from "lucide-react";
+import { Check, Clock, MapPin, Pencil, X } from "lucide-react";
 import Button from "@/components/Button";
 import ContactForm from "@/components/ContactForm";
+import EnquiryGateBanner from "@/components/EnquiryGateBanner";
 import { formatPrice, whatsappLink } from "@/data/company";
 import { getDiscountPercent, getPackageBySlug, packages } from "@/data/packages";
 import { Suspense } from "react";
@@ -126,17 +128,37 @@ export default async function PackageDetailsPage({ params }: Props) {
             </section>
 
             <section>
-              <h2 className="text-2xl md:text-3xl">Day-by-Day Itinerary</h2>
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <h2 className="text-2xl md:text-3xl">Day-by-Day Itinerary</h2>
+                <Link
+                  href={`/contact?package=${tour.slug}&intent=edit-itinerary`}
+                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand hover:underline"
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                  Request itinerary changes
+                </Link>
+              </div>
               <div className="mt-5 space-y-4">
                 {tour.itinerary.map((day) => (
                   <article
                     key={day.day}
                     className="rounded-2xl border border-border bg-white p-5"
                   >
-                    <p className="text-sm font-semibold uppercase tracking-wide text-brand">
-                      Day {day.day}
-                    </p>
-                    <h3 className="mt-1 text-xl">{day.title}</h3>
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <p className="text-sm font-semibold uppercase tracking-wide text-brand">
+                          Day {day.day}
+                        </p>
+                        <h3 className="mt-1 text-xl">{day.title}</h3>
+                      </div>
+                      <Link
+                        href={`/contact?package=${tour.slug}&intent=edit-itinerary&day=${day.day}`}
+                        className="inline-flex items-center gap-1 rounded-full border border-border px-3 py-1 text-xs font-medium text-muted hover:border-brand hover:text-brand"
+                      >
+                        <Pencil className="h-3 w-3" />
+                        Edit day
+                      </Link>
+                    </div>
                     <p className="mt-2 text-sm leading-relaxed text-muted">
                       {day.description}
                     </p>
@@ -147,18 +169,30 @@ export default async function PackageDetailsPage({ params }: Props) {
 
             <div className="grid gap-6 md:grid-cols-2">
               <section className="rounded-2xl border border-border bg-surface p-5">
-                <h2 className="text-xl">Inclusions</h2>
+                <h2 className="inline-flex items-center gap-2 text-xl">
+                  <Check className="h-5 w-5 text-success" />
+                  Included
+                </h2>
                 <ul className="mt-3 space-y-2 text-sm text-muted">
                   {tour.inclusions.map((item) => (
-                    <li key={item}>• {item}</li>
+                    <li key={item} className="flex gap-2">
+                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-success" />
+                      <span>{item}</span>
+                    </li>
                   ))}
                 </ul>
               </section>
               <section className="rounded-2xl border border-border bg-surface p-5">
-                <h2 className="text-xl">Exclusions</h2>
+                <h2 className="inline-flex items-center gap-2 text-xl">
+                  <X className="h-5 w-5 text-red-500" />
+                  Excluded
+                </h2>
                 <ul className="mt-3 space-y-2 text-sm text-muted">
                   {tour.exclusions.map((item) => (
-                    <li key={item}>• {item}</li>
+                    <li key={item} className="flex gap-2">
+                      <X className="mt-0.5 h-4 w-4 shrink-0 text-red-500" />
+                      <span>{item}</span>
+                    </li>
                   ))}
                 </ul>
               </section>
@@ -231,23 +265,17 @@ export default async function PackageDetailsPage({ params }: Props) {
                   Save {getDiscountPercent(tour)}% on this package
                 </p>
               ) : null}
-              {tour.emiFrom ? (
-                <p className="mt-2 rounded-xl bg-white/80 px-3 py-2 text-sm text-foreground">
-                  EMI from{" "}
-                  <span className="font-semibold text-brand">
-                    {formatPrice(tour.emiFrom)}/month
-                  </span>
-                  <span className="block text-xs text-muted">
-                    Travel now, pay later · subject to bank offers
-                  </span>
-                </p>
-              ) : null}
               <Button href="#enquiry-form" className="mt-4 w-full">
                 Book / Enquire Now
               </Button>
             </div>
-            <div id="enquiry-form">
-              <Suspense fallback={<div className="p-6 text-sm text-muted">Loading form...</div>}>
+            <EnquiryGateBanner packageSlug={tour.slug} />
+            <div id="enquiry-form" className="mt-4">
+              <Suspense
+                fallback={
+                  <div className="p-6 text-sm text-muted">Loading form...</div>
+                }
+              >
                 <ContactForm packageName={tour.name} />
               </Suspense>
             </div>

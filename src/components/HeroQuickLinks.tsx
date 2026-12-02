@@ -1,36 +1,24 @@
 import Link from "next/link";
-import {
-  Gift,
-  MapPinned,
-  Route,
-  Sparkles,
-  CreditCard,
-} from "lucide-react";
+import { Gift, Globe2, CreditCard, Phone } from "lucide-react";
 
 const items = [
   {
-    href: "/destinations",
-    label: "Where2Go",
-    hint: "Inspiration",
-    icon: MapPinned,
-  },
-  {
-    href: "/packages",
-    label: "How2Go",
-    hint: "Packages",
-    icon: Route,
+    href: "/visa",
+    label: "Visa help",
+    hint: "Assistance",
+    icon: Globe2,
   },
   {
     href: "/services",
     label: "Travel extras",
-    hint: "Flights & hotels",
+    hint: "Add-on services",
     icon: CreditCard,
   },
   {
     href: "/contact",
-    label: "Custom trip",
-    hint: "DIY planner",
-    icon: Sparkles,
+    label: "Get a quote",
+    hint: "Talk to us",
+    icon: Phone,
   },
   {
     href: "/packages?tripType=honeymoon",

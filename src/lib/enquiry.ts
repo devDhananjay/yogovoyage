@@ -67,3 +67,19 @@ export function openWhatsAppEnquiry(message: string): boolean {
   }
   return true;
 }
+
+/** Open WhatsApp + mailto notification URLs from enquiry APIs. */
+export function openEnquiryNotifications(urls: {
+  whatsappUrl?: string;
+  mailtoUrl?: string;
+}) {
+  if (urls.whatsappUrl) {
+    const win = window.open(urls.whatsappUrl, "_blank", "noopener,noreferrer");
+    if (!win) window.location.href = urls.whatsappUrl;
+  }
+  if (urls.mailtoUrl) {
+    window.setTimeout(() => {
+      window.open(urls.mailtoUrl, "_blank", "noopener,noreferrer");
+    }, 350);
+  }
+}

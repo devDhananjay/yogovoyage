@@ -12,6 +12,8 @@ export const company = {
   logo: "/logo.jpg",
   logoMark: "/logo-square.jpg",
   favicon: "/favicon.png",
+  parentCompany: "Yogo Voyage Travel Pvt. Ltd.",
+  gstNumber: "GSTIN — to be updated after merger",
   social: {
     facebook: "https://facebook.com",
     instagram: "https://instagram.com",
@@ -22,7 +24,7 @@ export const company = {
 
 export const navLinks = [
   { href: "/", label: "Home" },
-  { href: "/destinations", label: "Destinations" },
+  { href: "/visa", label: "Visa Assistance" },
   { href: "/packages", label: "Tour Packages" },
   { href: "/about", label: "About Us" },
   { href: "/services", label: "Services" },

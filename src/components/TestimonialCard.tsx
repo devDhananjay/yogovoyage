@@ -1,7 +1,15 @@
-import Image from "next/image";
 import { Star } from "lucide-react";
 import type { Testimonial } from "@/types";
 import Reveal from "./Reveal";
+
+function initials(name: string) {
+  return name
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() || "")
+    .join("");
+}
 
 export default function TestimonialCard({
   testimonial,
@@ -25,14 +33,8 @@ export default function TestimonialCard({
           “{testimonial.review}”
         </p>
         <div className="mt-5 flex items-center gap-3">
-          <div className="relative h-12 w-12 overflow-hidden rounded-full">
-            <Image
-              src={testimonial.image}
-              alt={testimonial.name}
-              fill
-              className="object-cover"
-              sizes="48px"
-            />
+          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-brand-soft text-sm font-bold text-brand">
+            {initials(testimonial.name)}
           </div>
           <div>
             <p className="font-semibold text-foreground">{testimonial.name}</p>

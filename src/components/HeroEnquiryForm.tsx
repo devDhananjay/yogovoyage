@@ -5,11 +5,11 @@ import { MessageCircle } from "lucide-react";
 import { budgetOptions } from "@/data/company";
 import { destinations } from "@/data/destinations";
 import {
-  buildEnquiryMessage,
   isValidIndianMobile,
-  openWhatsAppEnquiry,
+  openEnquiryNotifications,
   todayISODate,
 } from "@/lib/enquiry";
+import { markGuestEnquiryDone } from "@/lib/guest-gate";
 import Button from "./Button";
 
 export default function HeroEnquiryForm({ className }: { className?: string }) {
@@ -26,7 +26,7 @@ export default function HeroEnquiryForm({ className }: { className?: string }) {
   const [success, setSuccess] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
-  function onSubmit(e: FormEvent) {
+  async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setError("");
     setSuccess("");
@@ -55,30 +55,53 @@ export default function HeroEnquiryForm({ className }: { className?: string }) {
     }
 
     setSubmitting(true);
+    try {
+      const res = await fetch("/api/enquiry", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: form.name,
+          phone: form.phone,
+          destination: form.destination,
+          travelDate: form.travelDate,
+          travellers: form.travellers,
+          budget: form.budget,
+        }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        whatsappUrl?: string;
+        mailtoUrl?: string;
+      };
+      if (!res.ok || !data.ok) {
+        setError(data.error || "Could not submit. Please try again.");
+        setSubmitting(false);
+        return;
+      }
 
-    openWhatsAppEnquiry(
-      buildEnquiryMessage({
-        name: form.name,
-        phone: form.phone,
-        destination: form.destination,
-        travelDate: form.travelDate,
-        travellers: form.travellers,
-        budget: form.budget,
-      }),
-    );
+      markGuestEnquiryDone();
+      openEnquiryNotifications({
+        whatsappUrl: data.whatsappUrl,
+        mailtoUrl: data.mailtoUrl,
+      });
 
-    setSuccess(
-      "Opening WhatsApp with your trip details. Send the message so we can share a free quote.",
-    );
-    setForm({
-      name: "",
-      phone: "",
-      destination: "",
-      travelDate: "",
-      travellers: "2",
-      budget: "",
-    });
-    setSubmitting(false);
+      setSuccess(
+        "We've notified our team on WhatsApp and Email. A travel expert will reply with a free quote.",
+      );
+      setForm({
+        name: "",
+        phone: "",
+        destination: "",
+        travelDate: "",
+        travellers: "2",
+        budget: "",
+      });
+    } catch {
+      setError("Something went wrong. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -89,8 +112,8 @@ export default function HeroEnquiryForm({ className }: { className?: string }) {
     >
       <h2 className="text-2xl text-brand md:text-3xl">Plan your trip</h2>
       <p className="mt-2 text-sm text-muted md:text-base">
-        Share a few details — we&apos;ll open WhatsApp so a travel expert can
-        reply with hotels, transfers and a personalised quote.
+        Share a few details — we&apos;ll notify our team on WhatsApp and Email
+        with your quote request.
       </p>
 
       <div className="mt-5 grid items-start gap-3 sm:grid-cols-2">
@@ -198,7 +221,7 @@ export default function HeroEnquiryForm({ className }: { className?: string }) {
         disabled={submitting}
       >
         <MessageCircle className="h-4 w-4" />
-        {submitting ? "Opening WhatsApp..." : "Get Free Quote on WhatsApp"}
+        {submitting ? "Sending..." : "Get Free Quote"}
       </Button>
     </form>
   );

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { useSearchParams } from "next/navigation";
 import PackageCard from "@/components/PackageCard";
 import SectionHeading from "@/components/SectionHeading";
@@ -19,8 +19,8 @@ const tripTypes: { id: TripType | "all"; label: string }[] = [
 
 const categories: { id: PackageCategory | "all"; label: string }[] = [
   { id: "all", label: "All trips" },
-  { id: "domestic", label: "India & Around" },
   { id: "international", label: "International" },
+  { id: "domestic", label: "India & Around" },
 ];
 
 function PackagesGrid() {
@@ -31,6 +31,12 @@ function PackagesGrid() {
     | "all";
   const tripType = (searchParams.get("tripType") || "all") as TripType | "all";
   const q = (searchParams.get("q") || "").trim().toLowerCase();
+  const hasFilters =
+    destination !== "all" ||
+    category !== "all" ||
+    tripType !== "all" ||
+    Boolean(q) ||
+    Boolean(searchParams.get("service"));
 
   const filtered = useMemo(() => {
     return packages.filter((p) => {
@@ -54,6 +60,16 @@ function PackagesGrid() {
     });
   }, [destination, category, tripType, q]);
 
+  useEffect(() => {
+    if (!hasFilters) return;
+    const el = document.getElementById("results");
+    if (!el) return;
+    const timer = window.setTimeout(() => {
+      el.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 80);
+    return () => window.clearTimeout(timer);
+  }, [hasFilters, destination, category, tripType, q]);
+
   function hrefFor(next: {
     destination?: string;
     category?: string;
@@ -66,8 +82,8 @@ function PackagesGrid() {
     if (d !== "all") params.set("destination", d);
     if (c !== "all") params.set("category", c);
     if (t !== "all") params.set("tripType", t);
-    const q = params.toString();
-    return q ? `/packages?${q}` : "/packages";
+    const query = params.toString();
+    return query ? `/packages?${query}#results` : "/packages#results";
   }
 
   return (
@@ -75,7 +91,7 @@ function PackagesGrid() {
       <div className="container-page">
         <SectionHeading
           title="Find Your Perfect Package"
-          description="Filter by India vs international, trip style, destination — with clear starting prices and EMI options."
+          description="Filter by India vs international, trip style and destination — with clear starting prices."
         />
 
         <div className="mb-4">
@@ -131,18 +147,25 @@ function PackagesGrid() {
           </div>
         </div>
 
-        {filtered.length === 0 ? (
-          <p className="rounded-2xl border border-border bg-surface p-8 text-center text-muted">
-            No packages match these filters yet. Enquire and we will craft a
-            custom itinerary for your dates and budget.
-          </p>
-        ) : (
-          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {filtered.map((tour, index) => (
-              <PackageCard key={tour.id} tour={tour} delay={index * 60} />
-            ))}
-          </div>
-        )}
+        <div id="results">
+          {filtered.length === 0 ? (
+            <p className="rounded-2xl border border-border bg-surface p-8 text-center text-muted">
+              No packages match these filters yet. Enquire and we will craft a
+              custom itinerary for your dates and budget.
+            </p>
+          ) : (
+            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+              {filtered.map((tour, index) => (
+                <PackageCard
+                  key={tour.id}
+                  tour={tour}
+                  delay={index * 60}
+                  compact
+                />
+              ))}
+            </div>
+          )}
+        </div>
       </div>
     </section>
   );

@@ -211,7 +211,7 @@ export const defaultHomeContent = (): HomeContent => ({
     bullets: [
       "No obligation quote",
       "Flexible dates & custom stays",
-      "EMI / travel-now-pay-later guidance",
+      "Visa guidance for international trips",
     ],
   },
   customizeCta: {

@@ -33,7 +33,7 @@ export default function TrendingPackages() {
         <SectionHeading
           eyebrow="Recommended packages"
           title="Trending holidays travellers are booking"
-          description="Browse domestic and international favourites with transparent starting prices, ratings and flexible EMI options."
+          description="Browse domestic and international favourites with transparent starting prices and traveller ratings."
         />
 
         <div className="mb-8 flex flex-wrap gap-2">

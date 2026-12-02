@@ -10,16 +10,20 @@ import Reveal from "./Reveal";
 export default function PackageCard({
   tour,
   delay = 0,
+  compact = false,
 }: {
   tour: TourPackage;
   delay?: number;
+  compact?: boolean;
 }) {
   const discount = getDiscountPercent(tour);
 
   return (
     <Reveal as="article" delay={delay} className="h-full">
       <div className="group card-lift flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-white">
-        <div className="relative h-52 overflow-hidden">
+        <div
+          className={`relative overflow-hidden ${compact ? "h-36" : "h-44"}`}
+        >
           <Image
             src={tour.image}
             alt={tour.name}
@@ -86,13 +90,7 @@ export default function PackageCard({
                 </p>
               ) : null}
             </div>
-            {tour.emiFrom ? (
-              <p className="mb-4 text-xs font-medium text-success">
-                EMI from {formatPrice(tour.emiFrom)}/month · Travel now, pay later
-              </p>
-            ) : (
-              <div className="mb-4" />
-            )}
+            <div className="mb-4" />
             <div className="flex flex-wrap gap-2">
               <Button href={`/packages/${tour.slug}`} size="sm" className="flex-1">
                 View Details

@@ -35,22 +35,23 @@ export default function AboutPage() {
           </div>
           <div>
             <p className="mb-3 text-sm font-semibold uppercase tracking-[0.18em] text-brand">
-              Our Story
+              Our Short Story
             </p>
             <h2 className="text-3xl md:text-4xl">
               Travel, thoughtfully planned
             </h2>
             <p className="mt-4 leading-relaxed text-muted">
-              Yogo Voyage started with a simple belief — holidays should feel
-              personal, transparent and stress-free. Over the years we have
-              helped families, couples and corporate groups explore destinations
-              like Goa, Kashmir, Kerala, Rajasthan and Dubai with carefully
-              designed itineraries.
+              Yogo Voyage began as a small Delhi desk with one promise —
+              holidays should feel personal, transparent and stress-free. What
+              started with a handful of domestic getaways grew into carefully
+              designed journeys across India and short-haul international
+              favourites.
             </p>
             <p className="mt-4 leading-relaxed text-muted">
-              Today, our destination specialists combine local knowledge with
+              Today our destination specialists combine local knowledge with
               reliable logistics so you can focus on the moments that matter —
-              sunsets, road trips, celebrations and shared adventures.
+              sunsets, road trips, celebrations and shared adventures. This is
+              our short story, and every trip we plan adds the next chapter.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Button href="/packages">Browse Packages</Button>

@@ -70,6 +70,8 @@ type PackageRow = {
   hotels: string[];
   transportation: string[];
   importantInfo: string[];
+  itinerary: Array<{ day: number; title: string; description: string }>;
+  faqs: Array<{ question: string; answer: string }>;
   updatedAt: string;
 };
 
@@ -132,6 +134,19 @@ const emptyPkg = {
   highlights: "",
   inclusions: "Hotel stay, Breakfast, Transfers",
   exclusions: "Flights, Personal expenses",
+  itinerary: [
+    {
+      day: 1,
+      title: "Arrival",
+      description: "Airport transfer and hotel check-in.",
+    },
+  ],
+  faqs: [
+    {
+      question: "Can this package be customised?",
+      answer: "Yes — share dates and preferences with our team.",
+    },
+  ],
 };
 
 function splitCsv(value: string) {
@@ -271,6 +286,23 @@ export default function AdminClient({
       highlights: p.highlights.join(", "),
       inclusions: p.inclusions.join(", "),
       exclusions: p.exclusions.join(", "),
+      itinerary: p.itinerary?.length
+        ? p.itinerary
+        : [
+            {
+              day: 1,
+              title: "Arrival",
+              description: "Airport transfer and hotel check-in.",
+            },
+          ],
+      faqs: p.faqs?.length
+        ? p.faqs
+        : [
+            {
+              question: "Can this package be customised?",
+              answer: "Yes — share dates and preferences with our team.",
+            },
+          ],
     });
     setPkgOpen(true);
   }
@@ -340,6 +372,8 @@ export default function AdminClient({
         ],
         inclusions: splitCsv(pkgForm.inclusions),
         exclusions: splitCsv(pkgForm.exclusions),
+        itinerary: pkgForm.itinerary,
+        faqs: pkgForm.faqs,
       }),
     });
     setSaving(false);
@@ -768,7 +802,7 @@ export default function AdminClient({
             <div className="border-b border-stone-100 px-4 py-3">
               <h2 className="font-bold">Price management</h2>
               <p className="text-sm text-muted">
-                Edit price / MRP / EMI inline — changes save on blur.
+                Edit price / MRP inline — changes save on blur.
               </p>
             </div>
             <div className="overflow-x-auto">
@@ -778,7 +812,6 @@ export default function AdminClient({
                     <th className="px-4 py-3">Package</th>
                     <th className="px-4 py-3">Starting</th>
                     <th className="px-4 py-3">MRP</th>
-                    <th className="px-4 py-3">EMI / month</th>
                     <th className="px-4 py-3">Badge</th>
                     <th className="px-4 py-3">Edit full</th>
                   </tr>
@@ -813,21 +846,6 @@ export default function AdminClient({
                           onBlur={(e) =>
                             patchPackage(p.id, {
                               originalPrice: e.target.value
-                                ? Number(e.target.value)
-                                : null,
-                            })
-                          }
-                        />
-                      </td>
-                      <td className="px-4 py-3">
-                        <input
-                          type="number"
-                          defaultValue={p.emiFrom ?? ""}
-                          placeholder="EMI"
-                          className="w-28 rounded-lg border border-border px-2 py-1.5"
-                          onBlur={(e) =>
-                            patchPackage(p.id, {
-                              emiFrom: e.target.value
                                 ? Number(e.target.value)
                                 : null,
                             })
@@ -1158,12 +1176,6 @@ export default function AdminClient({
                   }
                   type="number"
                 />
-                <Field
-                  label="EMI from"
-                  value={pkgForm.emiFrom}
-                  onChange={(v) => setPkgForm((f) => ({ ...f, emiFrom: v }))}
-                  type="number"
-                />
               </div>
             </Section>
 
@@ -1273,6 +1285,160 @@ export default function AdminClient({
                 onChange={(v) => setPkgForm((f) => ({ ...f, exclusions: v }))}
                 textarea
               />
+            </Section>
+
+            <Section title="Day-by-day itinerary">
+              <div className="space-y-3">
+                {pkgForm.itinerary.map((day, index) => (
+                  <div
+                    key={`day-${index}`}
+                    className="rounded-xl border border-border bg-white p-3"
+                  >
+                    <div className="mb-2 flex items-center justify-between gap-2">
+                      <p className="text-sm font-semibold text-brand">
+                        Day {day.day}
+                      </p>
+                      <button
+                        type="button"
+                        className="text-xs font-medium text-red-600 hover:underline"
+                        onClick={() =>
+                          setPkgForm((f) => ({
+                            ...f,
+                            itinerary: f.itinerary
+                              .filter((_, i) => i !== index)
+                              .map((item, i) => ({ ...item, day: i + 1 })),
+                          }))
+                        }
+                      >
+                        Remove
+                      </button>
+                    </div>
+                    <div className="grid gap-2">
+                      <input
+                        className="form-control"
+                        value={day.title}
+                        placeholder="Day title"
+                        onChange={(e) =>
+                          setPkgForm((f) => ({
+                            ...f,
+                            itinerary: f.itinerary.map((item, i) =>
+                              i === index
+                                ? { ...item, title: e.target.value }
+                                : item,
+                            ),
+                          }))
+                        }
+                      />
+                      <textarea
+                        className="form-control"
+                        rows={2}
+                        value={day.description}
+                        placeholder="Day description"
+                        onChange={(e) =>
+                          setPkgForm((f) => ({
+                            ...f,
+                            itinerary: f.itinerary.map((item, i) =>
+                              i === index
+                                ? { ...item, description: e.target.value }
+                                : item,
+                            ),
+                          }))
+                        }
+                      />
+                    </div>
+                  </div>
+                ))}
+                <button
+                  type="button"
+                  className="rounded-xl border border-dashed border-brand/40 px-3 py-2 text-sm font-semibold text-brand hover:bg-brand-soft"
+                  onClick={() =>
+                    setPkgForm((f) => ({
+                      ...f,
+                      itinerary: [
+                        ...f.itinerary,
+                        {
+                          day: f.itinerary.length + 1,
+                          title: "",
+                          description: "",
+                        },
+                      ],
+                    }))
+                  }
+                >
+                  + Add day
+                </button>
+              </div>
+            </Section>
+
+            <Section title="FAQs">
+              <div className="space-y-3">
+                {pkgForm.faqs.map((faq, index) => (
+                  <div
+                    key={`faq-${index}`}
+                    className="rounded-xl border border-border bg-white p-3"
+                  >
+                    <div className="mb-2 flex justify-end">
+                      <button
+                        type="button"
+                        className="text-xs font-medium text-red-600 hover:underline"
+                        onClick={() =>
+                          setPkgForm((f) => ({
+                            ...f,
+                            faqs: f.faqs.filter((_, i) => i !== index),
+                          }))
+                        }
+                      >
+                        Remove
+                      </button>
+                    </div>
+                    <div className="grid gap-2">
+                      <input
+                        className="form-control"
+                        value={faq.question}
+                        placeholder="Question"
+                        onChange={(e) =>
+                          setPkgForm((f) => ({
+                            ...f,
+                            faqs: f.faqs.map((item, i) =>
+                              i === index
+                                ? { ...item, question: e.target.value }
+                                : item,
+                            ),
+                          }))
+                        }
+                      />
+                      <textarea
+                        className="form-control"
+                        rows={2}
+                        value={faq.answer}
+                        placeholder="Answer"
+                        onChange={(e) =>
+                          setPkgForm((f) => ({
+                            ...f,
+                            faqs: f.faqs.map((item, i) =>
+                              i === index
+                                ? { ...item, answer: e.target.value }
+                                : item,
+                            ),
+                          }))
+                        }
+                      />
+                    </div>
+                  </div>
+                ))}
+                <button
+                  type="button"
+                  className="rounded-xl border border-dashed border-brand/40 px-3 py-2 text-sm font-semibold text-brand hover:bg-brand-soft"
+                  onClick={() =>
+                    setPkgForm((f) => ({
+                      ...f,
+                      faqs: [...f.faqs, { question: "", answer: "" }],
+                    }))
+                  }
+                >
+                  + Add FAQ
+                </button>
+              </div>
             </Section>
           </form>
         </Modal>

@@ -6,12 +6,12 @@ import { MessageCircle } from "lucide-react";
 import { destinations } from "@/data/destinations";
 import { packages } from "@/data/packages";
 import {
-  buildEnquiryMessage,
   isValidEmail,
   isValidIndianMobile,
-  openWhatsAppEnquiry,
+  openEnquiryNotifications,
   todayISODate,
 } from "@/lib/enquiry";
+import { markGuestEnquiryDone } from "@/lib/guest-gate";
 import Button from "./Button";
 
 type ContactFormProps = {
@@ -29,6 +29,8 @@ export default function ContactForm({ packageName, compact }: ContactFormProps) 
   const dateFromQuery = searchParams.get("date");
   const travellersFromQuery = searchParams.get("travellers");
   const fromFromQuery = searchParams.get("from");
+  const intentFromQuery = searchParams.get("intent");
+  const dayFromQuery = searchParams.get("day");
   const minDate = todayISODate();
 
   const matchedPackage = useMemo(() => {
@@ -62,6 +64,18 @@ export default function ContactForm({ packageName, compact }: ContactFormProps) 
     return bits.join("\n");
   }, [routeFromQuery, tripFromQuery, fromFromQuery, cabinFromQuery]);
 
+  const intentMessage = useMemo(() => {
+    if (intentFromQuery === "edit-itinerary") {
+      return `I would like to edit the day-by-day itinerary${
+        dayFromQuery ? ` for Day ${dayFromQuery}` : ""
+      }${prefilledPackage ? ` of "${prefilledPackage}"` : ""}.`;
+    }
+    if (intentFromQuery === "visa") {
+      return "I need visa assistance for my upcoming trip.";
+    }
+    return "";
+  }, [intentFromQuery, dayFromQuery, prefilledPackage]);
+
   const [form, setForm] = useState({
     name: "",
     phone: "",
@@ -69,11 +83,13 @@ export default function ContactForm({ packageName, compact }: ContactFormProps) 
     destination: destinationFromQuery || "",
     travelDate: dateFromQuery || "",
     travellers: travellersFromQuery || "2",
-    message: multiCityMessage
-      ? multiCityMessage
-      : prefilledPackage
-        ? `I am interested in the "${prefilledPackage}" package.`
-        : "",
+    message: intentMessage
+      ? intentMessage
+      : multiCityMessage
+        ? multiCityMessage
+        : prefilledPackage
+          ? `I am interested in the "${prefilledPackage}" package.`
+          : "",
   });
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -108,7 +124,7 @@ export default function ContactForm({ packageName, compact }: ContactFormProps) 
     return "";
   }
 
-  function onSubmit(e: FormEvent) {
+  async function onSubmit(e: FormEvent) {
     e.preventDefault();
     const validationError = validate();
     if (validationError) {
@@ -120,34 +136,58 @@ export default function ContactForm({ packageName, compact }: ContactFormProps) 
     setSubmitting(true);
     setError("");
 
-    const message = buildEnquiryMessage({
-      name: form.name,
-      phone: form.phone,
-      email: form.email,
-      destination: form.destination,
-      travelDate: form.travelDate,
-      travellers: form.travellers,
-      message: form.message,
-      packageName: prefilledPackage || undefined,
-    });
+    try {
+      const res = await fetch("/api/enquiry", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: form.name,
+          phone: form.phone,
+          email: form.email,
+          destination: form.destination,
+          travelDate: form.travelDate,
+          travellers: form.travellers,
+          message: form.message,
+          packageName: prefilledPackage || undefined,
+        }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        whatsappUrl?: string;
+        mailtoUrl?: string;
+      };
+      if (!res.ok || !data.ok) {
+        setError(data.error || "Could not submit enquiry. Please try again.");
+        setSubmitting(false);
+        return;
+      }
 
-    openWhatsAppEnquiry(message);
+      markGuestEnquiryDone();
+      openEnquiryNotifications({
+        whatsappUrl: data.whatsappUrl,
+        mailtoUrl: data.mailtoUrl,
+      });
 
-    setSuccess(
-      "Opening WhatsApp with your enquiry. Send the message so our travel expert can reply shortly.",
-    );
-    setForm({
-      name: "",
-      phone: "",
-      email: "",
-      destination: matchedPackage?.destination || "",
-      travelDate: "",
-      travellers: "2",
-      message: prefilledPackage
-        ? `I am interested in the "${prefilledPackage}" package.`
-        : "",
-    });
-    setSubmitting(false);
+      setSuccess(
+        "We've notified our team on WhatsApp and Email. Send the WhatsApp message if it opened, so we can reply quickly.",
+      );
+      setForm({
+        name: "",
+        phone: "",
+        email: "",
+        destination: matchedPackage?.destination || "",
+        travelDate: "",
+        travellers: "2",
+        message: prefilledPackage
+          ? `I am interested in the "${prefilledPackage}" package.`
+          : "",
+      });
+    } catch {
+      setError("Something went wrong. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -158,8 +198,7 @@ export default function ContactForm({ packageName, compact }: ContactFormProps) 
     >
       <h2 className="text-2xl text-brand">Send an Enquiry</h2>
       <p className="mt-1 text-sm text-muted">
-        Submit opens WhatsApp with your details — we typically reply within a
-        few working hours.
+        Submitting notifies us on WhatsApp and Email so we can reply quickly.
       </p>
 
       <div className="mt-5 grid items-start gap-4 sm:grid-cols-2">
@@ -270,7 +309,7 @@ export default function ContactForm({ packageName, compact }: ContactFormProps) 
         disabled={submitting}
       >
         <MessageCircle className="h-4 w-4" />
-        {submitting ? "Opening WhatsApp..." : "Submit Enquiry on WhatsApp"}
+        {submitting ? "Sending..." : "Submit Enquiry"}
       </Button>
     </form>
   );

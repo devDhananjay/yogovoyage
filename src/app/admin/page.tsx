@@ -127,6 +127,13 @@ export default async function AdminPage() {
             hotels: safeParse(p.hotels),
             transportation: safeParse(p.transportation),
             importantInfo: safeParse(p.importantInfo),
+            itinerary: safeParseJson<
+              Array<{ day: number; title: string; description: string }>
+            >(p.itinerary, []),
+            faqs: safeParseJson<Array<{ question: string; answer: string }>>(
+              p.faqs,
+              [],
+            ),
             updatedAt: p.updatedAt.toISOString(),
           }))}
           users={users.map((u) => ({
@@ -148,10 +155,14 @@ export default async function AdminPage() {
 }
 
 function safeParse(value: string): string[] {
+  return safeParseJson<string[]>(value, []);
+}
+
+function safeParseJson<T>(value: string, fallback: T): T {
   try {
     const parsed = JSON.parse(value);
-    return Array.isArray(parsed) ? parsed : [];
+    return (Array.isArray(parsed) ? parsed : fallback) as T;
   } catch {
-    return [];
+    return fallback;
   }
 }

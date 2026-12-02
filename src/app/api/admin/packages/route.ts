@@ -47,6 +47,23 @@ const schema = z.object({
   hotels: z.array(z.string()).optional(),
   transportation: z.array(z.string()).optional(),
   importantInfo: z.array(z.string()).optional(),
+  itinerary: z
+    .array(
+      z.object({
+        day: z.number().int().positive(),
+        title: z.string().min(1),
+        description: z.string().min(1),
+      }),
+    )
+    .optional(),
+  faqs: z
+    .array(
+      z.object({
+        question: z.string().min(1),
+        answer: z.string().min(1),
+      }),
+    )
+    .optional(),
 });
 
 export async function POST(req: Request) {
@@ -102,10 +119,36 @@ export async function POST(req: Request) {
       ),
     };
 
+    const itineraryJson = JSON.stringify(
+      body.itinerary?.length
+        ? body.itinerary
+        : [
+            {
+              day: 1,
+              title: "Arrival",
+              description: "Airport transfer and hotel check-in.",
+            },
+          ],
+    );
+    const faqsJson = JSON.stringify(
+      body.faqs?.length
+        ? body.faqs
+        : [
+            {
+              question: "Can this package be customised?",
+              answer: "Yes — share dates and preferences with our team.",
+            },
+          ],
+    );
+
     if (body.id) {
       const tour = await prisma.package.update({
         where: { id: body.id },
-        data: shared,
+        data: {
+          ...shared,
+          ...(body.itinerary ? { itinerary: itineraryJson } : {}),
+          ...(body.faqs ? { faqs: faqsJson } : {}),
+        },
       });
       return NextResponse.json({ ok: true, package: tour });
     }
@@ -113,19 +156,8 @@ export async function POST(req: Request) {
     const tour = await prisma.package.create({
       data: {
         ...shared,
-        itinerary: JSON.stringify([
-          {
-            day: 1,
-            title: "Arrival",
-            description: "Airport transfer and hotel check-in.",
-          },
-        ]),
-        faqs: JSON.stringify([
-          {
-            question: "Can this package be customised?",
-            answer: "Yes — share dates and preferences with our team.",
-          },
-        ]),
+        itinerary: itineraryJson,
+        faqs: faqsJson,
       },
     });
 
