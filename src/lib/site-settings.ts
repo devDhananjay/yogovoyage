@@ -5,7 +5,8 @@ import {
 } from "@/data/company";
 import { services as staticServices, whyChooseUs as staticWhy } from "@/data/services";
 import { testimonials as staticTestimonials } from "@/data/testimonials";
-import { prisma } from "@/lib/db";
+import { editorialDefaults, mergeEditorial, type EditorialData } from "./site-editorial";
+import { mergeSiteLists, type SiteLists } from "./site-lists";
 
 export type SiteSocial = {
   facebook: string;
@@ -62,9 +63,23 @@ export type PromoSlide = {
   image: string;
 };
 
+export type HomeEvent = {
+  id: string;
+  title: string;
+  date: string;
+  location: string;
+  description: string;
+  image: string;
+  href: string;
+};
+
 export type HomeContent = {
+  editorial: EditorialData;
+  lists: SiteLists;
   hero: { image: string; alt: string };
   promoSlides: PromoSlide[];
+  upcomingEvents: HomeEvent[];
+  previousEvents: HomeEvent[];
   international: HomeSectionCopy;
   india: HomeSectionCopy;
   thingsToDo: {
@@ -129,6 +144,8 @@ export type SiteSettingsData = {
 };
 
 export const defaultHomeContent = (): HomeContent => ({
+  editorial: editorialDefaults,
+  lists: mergeSiteLists(undefined),
   hero: {
     image:
       "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=2000&q=85",
@@ -142,6 +159,76 @@ export const defaultHomeContent = (): HomeContent => ({
     href: deal.href,
     image: deal.image,
   })),
+  upcomingEvents: [
+    {
+      id: "nye-goa",
+      title: "New Year Goa Beach Party Trip",
+      date: "2026-12-29",
+      location: "Goa",
+      description:
+        "4N/5D group departure with beach stay, sunset cruise and New Year celebrations. Limited twin-sharing seats.",
+      image:
+        "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=1200&q=80",
+      href: "/packages?destination=goa",
+    },
+    {
+      id: "dubai-jan",
+      title: "Dubai Long Weekend Escape",
+      date: "2027-01-15",
+      location: "Dubai",
+      description:
+        "City lights, desert safari and shopping — a short-haul international group trip with visa guidance.",
+      image:
+        "https://images.unsplash.com/photo-1512453979798-5ea266f8880c?w=1200&q=80",
+      href: "/packages?destination=dubai",
+    },
+    {
+      id: "kerala-feb",
+      title: "Kerala Backwaters & Hills",
+      date: "2027-02-10",
+      location: "Kerala",
+      description:
+        "Houseboat nights, Munnar views and relaxed sightseeing — ideal for families and couples.",
+      image:
+        "https://images.unsplash.com/photo-1602216056096-3b40cc0c9944?w=1200&q=80",
+      href: "/packages?destination=kerala",
+    },
+  ],
+  previousEvents: [
+    {
+      id: "manali-oct",
+      title: "Manali Snow Escape — Oct batch",
+      date: "2025-10-18",
+      location: "Manali",
+      description:
+        "Solang activities, cafe evenings and mountain views — a favourite friends’ group departure.",
+      image:
+        "https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=1200&q=80",
+      href: "/packages?destination=manali",
+    },
+    {
+      id: "rajasthan-sep",
+      title: "Rajasthan Heritage Circuit",
+      date: "2025-09-05",
+      location: "Rajasthan",
+      description:
+        "Jaipur–Jodhpur–Udaipur highlights with curated stays and local experiences.",
+      image:
+        "https://images.unsplash.com/photo-1477587458883-47145ed94245?w=1200&q=80",
+      href: "/packages?destination=rajasthan",
+    },
+    {
+      id: "bali-aug",
+      title: "Bali Leisure Getaway",
+      date: "2025-08-12",
+      location: "Bali",
+      description:
+        "Temples, beaches and cliff views — a successful international batch with happy travellers.",
+      image:
+        "https://images.unsplash.com/photo-1537996194471-e657df975ab4?w=1200&q=80",
+      href: "/packages?category=international",
+    },
+  ],
   international: {
     eyebrow: "International",
     title: "International Places & Packages",
@@ -298,10 +385,18 @@ function mergeHome(raw: unknown): HomeContent {
   if (!raw || typeof raw !== "object") return base;
   const h = raw as Partial<HomeContent>;
   return {
+    editorial: mergeEditorial(h.editorial),
+    lists: mergeSiteLists(h.lists),
     hero: { ...base.hero, ...(h.hero || {}) },
     promoSlides: Array.isArray(h.promoSlides)
       ? h.promoSlides
       : base.promoSlides,
+    upcomingEvents: Array.isArray(h.upcomingEvents)
+      ? h.upcomingEvents
+      : base.upcomingEvents,
+    previousEvents: Array.isArray(h.previousEvents)
+      ? h.previousEvents
+      : base.previousEvents,
     international: { ...base.international, ...(h.international || {}) },
     india: { ...base.india, ...(h.india || {}) },
     thingsToDo: {
@@ -353,6 +448,9 @@ function mergeHome(raw: unknown): HomeContent {
   };
 }
 
+const PREVIOUS_DEFAULT_ADDRESS =
+  "412, Horizon Plaza, Connaught Place, New Delhi – 110001, India";
+
 export function rowToSiteSettings(row: {
   name: string;
   tagline: string;
@@ -371,6 +469,7 @@ export function rowToSiteSettings(row: {
   updatedAt?: Date;
 }): SiteSettingsData {
   const defaults = defaultSiteSettings();
+  const address = row.address.trim();
   let social = defaults.company.social;
   try {
     social = { ...social, ...JSON.parse(row.socialJson) };
@@ -393,7 +492,10 @@ export function rowToSiteSettings(row: {
       phoneRaw: row.phoneRaw || defaults.company.phoneRaw,
       email: row.email || defaults.company.email,
       whatsapp: row.whatsapp || defaults.company.whatsapp,
-      address: row.address || defaults.company.address,
+      address:
+        address && address !== PREVIOUS_DEFAULT_ADDRESS
+          ? address
+          : defaults.company.address,
       workingHours: row.workingHours || defaults.company.workingHours,
       logo: row.logo || defaults.company.logo,
       logoMark: row.logoMark || defaults.company.logoMark,
@@ -403,43 +505,6 @@ export function rowToSiteSettings(row: {
     home: mergeHome(homeRaw),
     updatedAt: row.updatedAt?.toISOString(),
   };
-}
-
-export async function ensureSiteSettingsRow() {
-  const defaults = defaultSiteSettings();
-  const existing = await prisma.siteSettings.findUnique({
-    where: { id: "default" },
-  });
-  if (existing) return existing;
-
-  return prisma.siteSettings.create({
-    data: {
-      id: "default",
-      name: defaults.company.name,
-      tagline: defaults.company.tagline,
-      description: defaults.company.description,
-      phone: defaults.company.phone,
-      phoneRaw: defaults.company.phoneRaw,
-      email: defaults.company.email,
-      whatsapp: defaults.company.whatsapp,
-      address: defaults.company.address,
-      workingHours: defaults.company.workingHours,
-      logo: defaults.company.logo,
-      logoMark: defaults.company.logoMark,
-      favicon: defaults.company.favicon,
-      socialJson: JSON.stringify(defaults.company.social),
-      homeJson: JSON.stringify(defaults.home),
-    },
-  });
-}
-
-export async function getSiteSettings(): Promise<SiteSettingsData> {
-  try {
-    const row = await ensureSiteSettingsRow();
-    return rowToSiteSettings(row);
-  } catch {
-    return defaultSiteSettings();
-  }
 }
 
 export function buildWhatsappLink(

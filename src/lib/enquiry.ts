@@ -1,11 +1,10 @@
-import { whatsappLink } from "@/data/company";
 
 export function todayISODate(): string {
-  const d = new Date();
-  const yyyy = d.getFullYear();
-  const mm = String(d.getMonth() + 1).padStart(2, "0");
-  const dd = String(d.getDate()).padStart(2, "0");
-  return `${yyyy}-${mm}-${dd}`;
+  const parts = new Intl.DateTimeFormat("en-IN", {
+    timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(new Date());
+  const get = (type: Intl.DateTimeFormatPartTypes) => parts.find((part) => part.type === type)?.value;
+  return `${get("year")}-${get("month")}-${get("day")}`;
 }
 
 export function isValidIndianMobile(phone: string): boolean {
@@ -26,6 +25,7 @@ export function buildEnquiryMessage(parts: {
   budget?: string;
   message?: string;
   packageName?: string;
+  hotelName?: string;
 }): string {
   const lines = [
     "Hi Yogo Voyage! I would like to send an enquiry.",
@@ -39,6 +39,10 @@ export function buildEnquiryMessage(parts: {
   }
   if (parts.packageName?.trim()) {
     lines.push(`Package: ${parts.packageName.trim()}`);
+  }
+
+  if (parts.hotelName?.trim()) {
+    lines.push(`Hotel preference: ${parts.hotelName.trim()}`);
   }
 
   lines.push(
@@ -57,29 +61,11 @@ export function buildEnquiryMessage(parts: {
   return lines.join("\n");
 }
 
-/** Opens WhatsApp with the enquiry text. Returns false if popup blocked. */
-export function openWhatsAppEnquiry(message: string): boolean {
-  const url = whatsappLink(message);
-  const win = window.open(url, "_blank", "noopener,noreferrer");
-  if (!win) {
-    window.location.href = url;
-    return true;
-  }
-  return true;
-}
-
-/** Open WhatsApp + mailto notification URLs from enquiry APIs. */
-export function openEnquiryNotifications(urls: {
+export type EnquiryDelivery = {
+  ok?: boolean;
+  error?: string;
+  emailSent?: boolean;
+  whatsappApiSent?: boolean;
   whatsappUrl?: string;
   mailtoUrl?: string;
-}) {
-  if (urls.whatsappUrl) {
-    const win = window.open(urls.whatsappUrl, "_blank", "noopener,noreferrer");
-    if (!win) window.location.href = urls.whatsappUrl;
-  }
-  if (urls.mailtoUrl) {
-    window.setTimeout(() => {
-      window.open(urls.mailtoUrl, "_blank", "noopener,noreferrer");
-    }, 350);
-  }
-}
+};

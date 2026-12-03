@@ -1,43 +1,53 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { Mail, MapPin, MessageCircle, Phone } from "lucide-react";
+import { ExternalLink, Headset, Mail, MapPin, MessageCircle, Phone, Send } from "lucide-react";
 import Button from "@/components/Button";
 import ContactForm from "@/components/ContactForm";
 import PageHero from "@/components/PageHero";
-import {
-  buildWhatsappLink,
-  getSiteSettings,
-} from "@/lib/site-settings";
+import { buildWhatsappLink } from "@/lib/site-settings";
+import { getSiteSettings } from "@/lib/site-settings.server";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Contact Us",
-  description:
-    "Contact Yogo Voyage for tour package enquiries, custom itineraries and booking support.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { company, home } = await getSiteSettings();
+  const copy = home.editorial.contact;
+  return { title: copy.seoTitle, description: copy.seoDescription.replaceAll("{brand}", company.name) };
+}
 
 export default async function ContactPage() {
-  const { company } = await getSiteSettings();
+  const { company, home } = await getSiteSettings();
+  const copy = home.editorial.contact;
+  const mapQuery = encodeURIComponent(company.address);
+  const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${mapQuery}`;
+  const mapEmbedUrl = `https://maps.google.com/maps?q=${mapQuery}&z=16&output=embed`;
 
   return (
     <>
       <PageHero
-        title="Contact Us"
-        description="Have a destination in mind? Share your travel plans and our experts will get back with options."
-        image="https://images.unsplash.com/photo-1423666639041-f56000c27a9a?w=1600&q=80"
-      />
+        icon={Headset}
+        title={copy.heroTitle}
+        description={copy.heroDescription}
+        image={copy.heroImage}
+      >
+        <Button href={copy.linkSendATripEnquiry} variant="accent"><Send size={17} aria-hidden="true" />{copy.buttonSendATripEnquiry}</Button>
+      </PageHero>
 
-      <section className="section-pad">
-        <div className="container-page grid gap-8 lg:grid-cols-[0.9fr_1.1fr]">
+      <section className="travel-surface py-6 sm:py-10 lg:py-14">
+        <div className="container-page grid min-w-0 items-start gap-6 lg:grid-cols-[1.15fr_0.85fr] lg:gap-8">
+          <div id="enquiry" className="min-w-0 scroll-mt-[calc(var(--site-header-height)+1rem)]">
+            <Suspense fallback={<div className="travel-panel p-6 text-muted">{copy.labelLoadingContactForm}</div>}>
+              <ContactForm />
+            </Suspense>
+          </div>
           <div className="space-y-5">
-            <div className="rounded-2xl border border-border bg-surface p-6">
-              <h2 className="text-2xl">Get in Touch</h2>
-              <ul className="mt-5 space-y-4 text-sm">
+            <div className="travel-panel p-6 md:p-8">
+              <h2 className="text-2xl text-navy">{copy.headingGetInTouch}</h2>
+              <ul className="mt-5 space-y-4 text-base">
                 <li className="flex gap-3">
-                  <Phone className="mt-0.5 h-5 w-5 text-brand" />
+                  <span className="travel-icon"><Phone className="h-5 w-5" aria-hidden="true" /></span>
                   <div>
-                    <p className="font-semibold text-foreground">Phone</p>
+                    <p className="font-semibold text-foreground">{copy.textPhone}</p>
                     <a
                       href={`tel:${company.phoneRaw}`}
                       className="text-muted hover:text-brand"
@@ -47,22 +57,30 @@ export default async function ContactPage() {
                   </div>
                 </li>
                 <li className="flex gap-3">
-                  <Mail className="mt-0.5 h-5 w-5 text-brand" />
-                  <div>
-                    <p className="font-semibold text-foreground">Email</p>
+                  <span className="travel-icon"><Mail className="h-5 w-5" aria-hidden="true" /></span>
+                  <div className="min-w-0">
+                    <p className="font-semibold text-foreground">{copy.textEmail}</p>
                     <a
                       href={`mailto:${company.email}`}
-                      className="text-muted hover:text-brand"
+                      className="break-words text-muted hover:text-brand"
                     >
                       {company.email}
                     </a>
                   </div>
                 </li>
                 <li className="flex gap-3">
-                  <MapPin className="mt-0.5 h-5 w-5 text-brand" />
+                  <span className="travel-icon"><MapPin className="h-5 w-5" aria-hidden="true" /></span>
                   <div>
-                    <p className="font-semibold text-foreground">Address</p>
-                    <p className="text-muted">{company.address}</p>
+                    <p className="font-semibold text-foreground">{copy.textAddress}</p>
+                    <address className="text-muted not-italic leading-relaxed">{company.address}</address>
+                    <a
+                      href={mapsUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-2 inline-flex items-center gap-1.5 font-semibold text-brand hover:underline"
+                    >
+                      {copy.buttonOpenInGoogleMaps}{" "} <ExternalLink size={14} aria-hidden="true" />
+                    </a>
                   </div>
                 </li>
               </ul>
@@ -79,30 +97,22 @@ export default async function ContactPage() {
                 variant="accent"
               >
                 <MessageCircle className="h-4 w-4" />
-                WhatsApp Enquiry
+                {copy.buttonWhatsappEnquiry}
               </Button>
             </div>
 
-            <div className="overflow-hidden rounded-2xl border border-border">
+            <div className="travel-panel overflow-hidden">
               <iframe
                 title={`${company.name} office location map`}
-                src="https://maps.google.com/maps?q=Connaught%20Place%20New%20Delhi&t=&z=14&ie=UTF8&iwloc=&output=embed"
-                className="h-72 w-full"
+                src={mapEmbedUrl}
+                className="block h-72 w-full"
                 loading="lazy"
+                allowFullScreen
                 referrerPolicy="no-referrer-when-downgrade"
               />
             </div>
           </div>
 
-          <Suspense
-            fallback={
-              <div className="rounded-2xl border border-border p-6 text-muted">
-                Loading contact form...
-              </div>
-            }
-          >
-            <ContactForm />
-          </Suspense>
         </div>
       </section>
     </>

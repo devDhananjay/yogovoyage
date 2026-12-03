@@ -1,6 +1,5 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
 import Reveal from "./Reveal";
 import type { HomeStory } from "@/lib/site-settings";
 
@@ -24,18 +23,18 @@ export default function GetInspired({
       <div className="container-page">
         <Reveal className="mb-8 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="text-sm font-semibold uppercase tracking-[0.18em] text-brand">
+            <p className="text-sm font-semibold uppercase tracking-[0.15em] text-brand">
               {eyebrow}
             </p>
-            <h2 className="mt-2 text-3xl text-foreground md:text-4xl">
+            <h2 className="mt-2 text-3xl leading-tight text-navy md:text-[2.75rem]">
               {title}
             </h2>
           </div>
           <Link
             href="/destinations"
-            className="inline-flex items-center gap-1 text-sm font-semibold uppercase tracking-wide text-brand transition hover:gap-2"
+            className="inline-flex min-h-11 items-center rounded-xl border border-border bg-white px-4 text-sm font-semibold text-brand transition-colors hover:border-brand hover:bg-brand-soft"
           >
-            See all <ArrowRight className="h-4 w-4" />
+            Browse Destinations
           </Link>
         </Reveal>
 
@@ -43,7 +42,7 @@ export default function GetInspired({
           <Reveal>
             <Link
               href={featured.href}
-              className="group relative block min-h-[360px] overflow-hidden rounded-[1.75rem] lg:min-h-full"
+              className="group relative block min-h-[360px] overflow-hidden rounded-3xl bg-navy shadow-lg shadow-navy/10 lg:h-full"
             >
               <Image
                 src={featured.image}
@@ -54,7 +53,7 @@ export default function GetInspired({
               />
               <div className="absolute inset-0 bg-gradient-to-t from-stone-950/80 via-stone-950/20 to-transparent" />
               <div className="absolute inset-x-0 bottom-0 p-6 md:p-8">
-                <span className="rounded-md border border-white/40 bg-white/15 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-white backdrop-blur-sm">
+                <span className="rounded-full border border-white/40 bg-navy/65 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-white backdrop-blur-sm">
                   {featured.tag}
                 </span>
                 <h3 className="mt-3 max-w-md text-2xl font-bold text-white md:text-3xl">
@@ -69,7 +68,7 @@ export default function GetInspired({
               <Reveal key={item.id} delay={80 + index * 70}>
                 <Link
                   href={item.href}
-                  className="group grid min-h-[120px] overflow-hidden rounded-3xl border border-border bg-surface sm:grid-cols-[140px_1fr]"
+                  className="group grid min-h-[120px] overflow-hidden rounded-2xl border border-border bg-surface transition-colors hover:border-brand/40 hover:bg-brand-soft sm:grid-cols-[140px_1fr]"
                 >
                   <div className="relative min-h-[120px]">
                     <Image
@@ -77,7 +76,7 @@ export default function GetInspired({
                       alt={item.title}
                       fill
                       className="img-zoom object-cover"
-                      sizes="140px"
+                      sizes="(max-width: 639px) 100vw, 140px"
                     />
                   </div>
                   <div className="flex flex-col justify-center p-4">

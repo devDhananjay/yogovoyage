@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Plane } from "lucide-react";
 import Reveal from "./Reveal";
-import { destinations } from "@/data/destinations";
+import { useCatalog } from "./SiteSettingsProvider";
 
 const cities = [
   { id: "delhi", label: "Delhi" },
@@ -86,6 +86,7 @@ function formatHours(h: number) {
 }
 
 export default function FindYourWay() {
+  const { destinations } = useCatalog();
   const [from, setFrom] = useState<(typeof cities)[number]["id"]>("delhi");
   const [to, setTo] = useState("dubai");
 

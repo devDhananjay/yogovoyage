@@ -1,25 +1,39 @@
 "use client";
 
-import Image from "next/image";
-import { FormEvent, useRef, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Building2,
+  CalendarDays,
   CheckCircle2,
+  ChevronDown,
+  FileText,
+  Home,
   ImageIcon,
   MessageSquareQuote,
   Newspaper,
+  PanelBottom,
   Plus,
+  Save,
   Share2,
+  Shield,
   Sparkles,
+  Star,
   Trash2,
-  Upload,
   type LucideIcon,
 } from "lucide-react";
 import Button from "@/components/Button";
 import { cn } from "@/lib/utils";
+import ImageField, { UploadActivity } from "./ImageUploadField";
+import { adminRequest } from "./admin-request";
+import EditorialEditor from "./EditorialEditor";
+import AdminSelect from "./AdminSelect";
+import AdminIconPicker from "./AdminIconPicker";
+import AdminSectionHeader from "./AdminSectionHeader";
+import type { Testimonial } from "@/types";
 import type {
   HomeContent,
+  HomeEvent,
   HomeExperience,
   HomeStory,
   SiteCompany,
@@ -72,78 +86,6 @@ function Field({
   );
 }
 
-function ImageField({
-  label,
-  value,
-  onChange,
-}: {
-  label: string;
-  value: string;
-  onChange: (v: string) => void;
-}) {
-  const inputRef = useRef<HTMLInputElement>(null);
-  const [uploading, setUploading] = useState(false);
-  const [error, setError] = useState("");
-
-  async function upload(files: FileList | null) {
-    if (!files?.[0]) return;
-    setUploading(true);
-    setError("");
-    try {
-      const body = new FormData();
-      body.append("file", files[0]);
-      const res = await fetch("/api/admin/upload", { method: "POST", body });
-      const data = (await res.json()) as { url?: string; error?: string };
-      if (!res.ok || !data.url) throw new Error(data.error || "Upload failed");
-      onChange(data.url);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Upload failed");
-    } finally {
-      setUploading(false);
-      if (inputRef.current) inputRef.current.value = "";
-    }
-  }
-
-  return (
-    <div className="space-y-2.5">
-      <Field label={label} value={value} onChange={onChange} />
-      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-dashed border-slate-200 bg-slate-50/80 p-3">
-        {value ? (
-          <div className="relative h-16 w-24 overflow-hidden rounded-lg ring-1 ring-slate-200">
-            <Image src={value} alt="" fill className="object-cover" sizes="96px" />
-          </div>
-        ) : (
-          <div className="flex h-16 w-24 items-center justify-center rounded-lg bg-white text-slate-300 ring-1 ring-slate-200">
-            <ImageIcon className="h-5 w-5" />
-          </div>
-        )}
-        <input
-          ref={inputRef}
-          type="file"
-          accept="image/jpeg,image/png,image/webp,image/gif"
-          className="hidden"
-          onChange={(e) => upload(e.target.files)}
-        />
-        <div className="min-w-0 flex-1 space-y-1">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={uploading}
-            onClick={() => inputRef.current?.click()}
-            className="border-slate-200 bg-white"
-          >
-            <Upload className="h-4 w-4" />
-            {uploading ? "Uploading..." : "Upload from computer"}
-          </Button>
-          <p className="text-[11px] text-slate-400">JPG / PNG / WEBP / GIF · max 5MB</p>
-        </div>
-      </div>
-      {error ? <p className="text-xs font-medium text-red-600">{error}</p> : null}
-    </div>
-  );
-}
-
 function Section({
   id,
   title,
@@ -164,13 +106,13 @@ function Section({
   return (
     <section
       id={id}
-      className="scroll-mt-28 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_0_rgba(15,23,42,0.04),0_12px_32px_-16px_rgba(15,23,42,0.18)]"
+      className="admin-cms-card overflow-hidden"
     >
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 bg-gradient-to-r from-slate-50 via-white to-brand-soft/40 px-5 py-4">
         <div className="flex min-w-0 items-start gap-3">
           {Icon ? (
-            <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand text-white shadow-sm shadow-brand/25">
-              <Icon className="h-4 w-4" />
+            <span className="admin-action-icon">
+              <Icon size={16} aria-hidden="true" />
             </span>
           ) : null}
           <div className="min-w-0">
@@ -189,15 +131,22 @@ function Section({
   );
 }
 
-const JUMP_LINKS = [
-  { id: "brand", label: "Brand" },
-  { id: "logos", label: "Logos" },
-  { id: "social", label: "Social" },
-  { id: "hero", label: "Hero" },
-  { id: "sections", label: "Sections" },
-  { id: "stories", label: "Stories" },
-  { id: "reviews", label: "Reviews" },
+const PANELS = [
+  { id: "brand", label: "Brand & contact", icon: Building2 },
+  { id: "homepage", label: "Homepage", icon: Home },
+  { id: "experiences", label: "Experiences", icon: Sparkles },
+  { id: "enquiries", label: "Enquiries", icon: Share2 },
+  { id: "trust", label: "Trust & services", icon: Shield },
+  { id: "reviews", label: "Reviews", icon: MessageSquareQuote },
+  { id: "footer", label: "Footer", icon: PanelBottom },
+  { id: "pages", label: "Pages & menus", icon: FileText },
 ] as const;
+
+const ratingOptions = [5, 4, 3, 2, 1].map((rating) => ({
+  value: String(rating), label: `${rating} / 5`, icon: Star,
+}));
+
+type EditorPanel = (typeof PANELS)[number]["id"];
 
 export default function SiteSettingsEditor({
   initial,
@@ -207,13 +156,24 @@ export default function SiteSettingsEditor({
   const router = useRouter();
   const [company, setCompany] = useState<SiteCompany>(initial.company);
   const [home, setHome] = useState<HomeContent>(initial.home);
+  const [saved, setSaved] = useState(initial);
+  const [activePanel, setActivePanel] = useState<EditorPanel>("brand");
+  const [newTestimonial, setNewTestimonial] = useState("");
   const [saving, setSaving] = useState(false);
-  const [toast, setToast] = useState("");
+  const [uploading, setUploading] = useState(false);
+  const [saveError, setSaveError] = useState("");
+  const locked = uploading || saving;
+  const dirty = company !== saved.company || home !== saved.home;
 
-  function notify(msg: string) {
-    setToast(msg);
-    window.setTimeout(() => setToast(""), 2800);
-  }
+  useEffect(() => {
+    if (!dirty && !locked) return;
+    function warn(event: BeforeUnloadEvent) {
+      event.preventDefault();
+      event.returnValue = true;
+    }
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty, locked]);
 
   function setCompanyField<K extends keyof SiteCompany>(key: K, value: SiteCompany[K]) {
     setCompany((prev) => ({ ...prev, [key]: value }));
@@ -228,19 +188,49 @@ export default function SiteSettingsEditor({
 
   async function onSave(e: FormEvent) {
     e.preventDefault();
+    if (locked || !dirty) return;
     setSaving(true);
-    const res = await fetch("/api/admin/settings", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ company, home }),
-    });
-    setSaving(false);
-    if (!res.ok) {
-      notify("Save failed. Check fields and try again.");
-      return;
+    setSaveError("");
+    try {
+      const { settings } = await adminRequest<{ settings: SiteSettingsData }>("/api/admin/settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ company, home, updatedAt: saved.updatedAt }),
+      }, "Changes could not be saved. Please try again.");
+      setSaved({ company, home, updatedAt: settings.updatedAt });
+      router.refresh();
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : "Changes could not be saved.");
+    } finally {
+      setSaving(false);
     }
-    notify("Site & home content updated.");
-    router.refresh();
+  }
+
+  function updateTestimonial(id: string, patch: Partial<Testimonial>) {
+    setHome((current) => ({
+      ...current,
+      testimonials: {
+        ...current.testimonials,
+        items: current.testimonials.items.map((item) =>
+          item.id === id ? { ...item, ...patch } : item,
+        ),
+      },
+    }));
+  }
+
+  function addTestimonial() {
+    const id = `t-${Date.now()}`;
+    setNewTestimonial(id);
+    setHome((current) => ({
+      ...current,
+      testimonials: {
+        ...current.testimonials,
+        items: [
+          ...current.testimonials.items,
+          { id, name: "Traveller", location: "India", rating: 5, trip: "Holiday package", review: "", image: "" },
+        ],
+      },
+    }));
   }
 
   function updateExperience(index: number, patch: Partial<HomeExperience>) {
@@ -260,53 +250,59 @@ export default function SiteSettingsEditor({
   }
 
   return (
-    <form onSubmit={onSave} className="relative space-y-5 pb-24">
-      {toast ? (
-        <div className="flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800 shadow-sm">
-          <CheckCircle2 className="h-4 w-4 shrink-0" />
-          {toast}
+    <UploadActivity.Provider value={{ locked, onChange: setUploading }}>
+    <form
+      onSubmit={onSave}
+      className="admin-cms-form"
+      onInvalidCapture={(event) => {
+        const field = event.target;
+        if (!(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement)) return;
+        const panel = field.closest<HTMLElement>("[data-editor-panel]")?.dataset.editorPanel;
+        if (panel && panel !== activePanel) {
+          setActivePanel(panel as EditorPanel);
+          requestAnimationFrame(() => field.reportValidity());
+        }
+      }}
+    >
+      <AdminSectionHeader
+        title="Home & Contact"
+        icon={Home}
+        description="Edit the homepage, contact details and site menus."
+      />
+      <div className="admin-cms-toolbar">
+        <div className="admin-cms-save">
+          <p className="flex items-center gap-1.5 text-sm font-semibold text-slate-700" role="status">
+            {!dirty && !locked && <CheckCircle2 className="size-4 text-emerald-700" aria-hidden="true" />}
+            {uploading ? "Uploading image…" : saving ? "Saving changes…" : dirty ? "Unsaved changes" : "All changes saved"}
+          </p>
+          <Button type="submit" size="sm" disabled={locked || !dirty}>
+            <Save className="size-4" aria-hidden="true" /> Save changes
+          </Button>
         </div>
-      ) : null}
-
-      <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-[#0f274d] text-white shadow-[0_18px_40px_-24px_rgba(15,39,77,0.65)]">
-        <div className="relative px-5 py-5 md:px-6 md:py-6">
-          <div className="pointer-events-none absolute -right-8 -top-10 h-40 w-40 rounded-full bg-sky-400/15 blur-2xl" />
-          <div className="pointer-events-none absolute bottom-0 left-1/3 h-28 w-28 rounded-full bg-amber-300/10 blur-2xl" />
-          <div className="relative flex flex-wrap items-end justify-between gap-4">
-            <div className="max-w-xl">
-              <p className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-sky-100">
-                <Sparkles className="h-3.5 w-3.5" />
-                Homepage CMS
-              </p>
-              <h2 className="mt-3 text-2xl font-bold tracking-tight md:text-[1.7rem]">
-                Shape what travellers see first
-              </h2>
-              <p className="mt-1.5 text-sm text-slate-300">
-                Contact, social, copy and images — edits go live on the website
-                after you save.
-              </p>
-            </div>
+        <nav className="admin-editor-nav" aria-label="Site content sections">
+          {PANELS.map(({ id, label, icon: Icon }) => (
             <button
-              type="submit"
-              disabled={saving}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-5 py-2.5 text-sm font-bold text-[#1a4789] shadow-md transition hover:bg-sky-50 disabled:cursor-not-allowed disabled:opacity-60"
+              key={id}
+              type="button"
+              aria-pressed={activePanel === id}
+              className="admin-editor-jump"
+              onClick={(event) => {
+                if (activePanel === id) return;
+                setActivePanel(id);
+                const form = event.currentTarget.form;
+                if (form && form.getBoundingClientRect().top < 0) {
+                  form.scrollIntoView({ block: "start" });
+                }
+              }}
             >
-              {saving ? "Saving..." : "Save all changes"}
+              <Icon size={15} aria-hidden="true" /> {label}
             </button>
-          </div>
-          <div className="relative mt-5 flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            {JUMP_LINKS.map((link) => (
-              <a
-                key={link.id}
-                href={`#${link.id}`}
-                className="shrink-0 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-white/20"
-              >
-                {link.label}
-              </a>
-            ))}
-          </div>
-        </div>
+          ))}
+        </nav>
+        {saveError && <p className="admin-cms-error" role="alert">{saveError}</p>}
       </div>
+      <fieldset disabled={locked} className="admin-editor-fields">
+      <div data-editor-panel="brand" hidden={activePanel !== "brand"}>
 
       <Section
         id="brand"
@@ -431,6 +427,8 @@ export default function SiteSettingsEditor({
         />
       </Section>
 
+      </div>
+      <div data-editor-panel="homepage" hidden={activePanel !== "homepage"}>
       <Section
         id="hero"
         title="Home hero"
@@ -583,6 +581,28 @@ export default function SiteSettingsEditor({
       </Section>
 
       <Section
+        id="events"
+        title="Home events"
+        description="Upcoming and previous events shown on the homepage."
+        icon={CalendarDays}
+      >
+        <EventEditorBlock
+          title="Upcoming events"
+          events={home.upcomingEvents || []}
+          onChange={(upcomingEvents) =>
+            setHome((p) => ({ ...p, upcomingEvents }))
+          }
+        />
+        <EventEditorBlock
+          title="Previous events"
+          events={home.previousEvents || []}
+          onChange={(previousEvents) =>
+            setHome((p) => ({ ...p, previousEvents }))
+          }
+        />
+      </Section>
+
+      <Section
         id="sections"
         title="Destination section copy"
         description="Headlines for International and India blocks."
@@ -647,6 +667,8 @@ export default function SiteSettingsEditor({
         </div>
       </Section>
 
+      </div>
+      <div data-editor-panel="experiences" hidden={activePanel !== "experiences"}>
       <Section
         id="stories"
         title="Things to do cards"
@@ -877,6 +899,8 @@ export default function SiteSettingsEditor({
         </div>
       </Section>
 
+      </div>
+      <div data-editor-panel="enquiries" hidden={activePanel !== "enquiries"}>
       <Section
         title="Enquiry / quote section"
         description="Copy next to the free quote form."
@@ -967,7 +991,9 @@ export default function SiteSettingsEditor({
         </div>
       </Section>
 
-      <section className="scroll-mt-28 overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_0_rgba(15,23,42,0.04),0_12px_32px_-16px_rgba(15,23,42,0.18)]">
+      </div>
+      <div data-editor-panel="trust" hidden={activePanel !== "trust"}>
+      <section className="admin-cms-card p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-bold">Why choose us</h2>
           <Button
@@ -1049,8 +1075,7 @@ export default function SiteSettingsEditor({
                   })
                 }
               />
-              <Field
-                label="Icon name"
+              <AdminIconPicker
                 value={item.icon}
                 onChange={(v) =>
                   setHome((p) => {
@@ -1218,8 +1243,7 @@ export default function SiteSettingsEditor({
                   })
                 }
               />
-              <Field
-                label="Icon name"
+              <AdminIconPicker
                 value={item.icon}
                 onChange={(v) =>
                   setHome((p) => {
@@ -1266,7 +1290,9 @@ export default function SiteSettingsEditor({
         </div>
       </section>
 
-      <Section title="Testimonials section copy">
+      </div>
+      <div data-editor-panel="reviews" hidden={activePanel !== "reviews"}>
+      <Section title="Testimonials section copy" icon={MessageSquareQuote}>
         <Field
           label="Eyebrow"
           value={home.testimonials.eyebrow}
@@ -1302,159 +1328,81 @@ export default function SiteSettingsEditor({
         </div>
       </Section>
 
-      <section className="scroll-mt-28 overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_0_rgba(15,23,42,0.04),0_12px_32px_-16px_rgba(15,23,42,0.18)]">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg font-bold">Testimonials</h2>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() =>
-              setHome((p) => ({
-                ...p,
-                testimonials: {
-                  ...p.testimonials,
-                  items: [
-                    ...p.testimonials.items,
-                    {
-                      id: `t-${Date.now()}`,
-                      name: "Traveller",
-                      location: "India",
-                      rating: 5,
-                      trip: "Holiday package",
-                      review: "Great experience with Yogo Voyage.",
-                      image:
-                        "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=200&q=80",
-                    },
-                  ],
-                },
-              }))
-            }
-          >
-            <Plus className="h-4 w-4" /> Add testimonial
+      <Section
+        id="testimonials"
+        title="Testimonials"
+        description="Open a review to change the traveller photo, rating or review."
+        icon={MessageSquareQuote}
+        grid={false}
+        actions={
+          <Button type="button" variant="outline" size="sm" onClick={addTestimonial}>
+            <Plus className="size-4" aria-hidden="true" /> Add testimonial
           </Button>
-        </div>
-        <div className="space-y-4">
-          {home.testimonials.items.map((t, index) => (
-            <div
-              key={t.id}
-              className="grid gap-3 rounded-xl border border-border bg-surface p-4 md:grid-cols-2"
-            >
-              <Field
-                label="Name"
-                value={t.name}
-                onChange={(v) =>
-                  setHome((p) => {
-                    const items = [...p.testimonials.items];
-                    items[index] = { ...items[index], name: v };
-                    return {
-                      ...p,
-                      testimonials: { ...p.testimonials, items },
-                    };
-                  })
-                }
-              />
-              <Field
-                label="Location"
-                value={t.location}
-                onChange={(v) =>
-                  setHome((p) => {
-                    const items = [...p.testimonials.items];
-                    items[index] = { ...items[index], location: v };
-                    return {
-                      ...p,
-                      testimonials: { ...p.testimonials, items },
-                    };
-                  })
-                }
-              />
-              <Field
-                label="Trip"
-                value={t.trip}
-                onChange={(v) =>
-                  setHome((p) => {
-                    const items = [...p.testimonials.items];
-                    items[index] = { ...items[index], trip: v };
-                    return {
-                      ...p,
-                      testimonials: { ...p.testimonials, items },
-                    };
-                  })
-                }
-              />
-              <Field
-                label="Rating (1-5)"
-                value={String(t.rating)}
-                onChange={(v) =>
-                  setHome((p) => {
-                    const items = [...p.testimonials.items];
-                    items[index] = {
-                      ...items[index],
-                      rating: Math.min(5, Math.max(1, Number(v) || 5)),
-                    };
-                    return {
-                      ...p,
-                      testimonials: { ...p.testimonials, items },
-                    };
-                  })
-                }
-              />
-              <div className="md:col-span-2">
-                <Field
-                  label="Review"
-                  value={t.review}
-                  onChange={(v) =>
-                    setHome((p) => {
-                      const items = [...p.testimonials.items];
-                      items[index] = { ...items[index], review: v };
-                      return {
-                        ...p,
-                        testimonials: { ...p.testimonials, items },
-                      };
-                    })
-                  }
-                  textarea
-                />
-              </div>
-              <div className="md:col-span-2">
+        }
+      >
+        {home.testimonials.items.length === 0 && (
+          <p className="text-sm text-slate-600">No testimonials yet.</p>
+        )}
+        {home.testimonials.items.map((testimonial) => (
+          <details
+            key={testimonial.id}
+            name="testimonial-editor"
+            className="admin-testimonial"
+            open={newTestimonial === testimonial.id || undefined}
+          >
+            <summary>
+              <span className="admin-testimonial-icon"><MessageSquareQuote className="size-4" aria-hidden="true" /></span>
+              <span className="min-w-0">
+                <strong className="block truncate">{testimonial.name || "Traveller"}</strong>
+                <span className="block truncate text-xs text-slate-600">{testimonial.trip || "Trip details"}</span>
+              </span>
+              <span className="ml-auto shrink-0 text-xs font-semibold text-slate-600">{testimonial.rating} / 5</span>
+              <ChevronDown className="admin-testimonial-chevron size-4 shrink-0" aria-hidden="true" />
+            </summary>
+            <div className="admin-testimonial-fields">
+              <div className="admin-testimonial-photo">
                 <ImageField
-                  label="Photo"
-                  value={t.image}
-                  onChange={(v) =>
-                    setHome((p) => {
-                      const items = [...p.testimonials.items];
-                      items[index] = { ...items[index], image: v };
-                      return {
-                        ...p,
-                        testimonials: { ...p.testimonials, items },
-                      };
-                    })
-                  }
+                  label="Traveller photo"
+                  value={testimonial.image}
+                  preview="avatar"
+                  onChange={(image) => updateTestimonial(testimonial.id, { image })}
                 />
               </div>
-              <div className="md:col-span-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() =>
-                    setHome((p) => ({
-                      ...p,
-                      testimonials: {
-                        ...p.testimonials,
-                        items: p.testimonials.items.filter((_, i) => i !== index),
-                      },
-                    }))
-                  }
-                >
-                  <Trash2 className="h-4 w-4" /> Remove
-                </Button>
+              <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+                <Field label="Name" value={testimonial.name} onChange={(name) => updateTestimonial(testimonial.id, { name })} />
+                <Field label="Location" value={testimonial.location} onChange={(location) => updateTestimonial(testimonial.id, { location })} />
+                <Field label="Trip" value={testimonial.trip} onChange={(trip) => updateTestimonial(testimonial.id, { trip })} />
+                <AdminSelect label="Rating" value={String(testimonial.rating)} options={ratingOptions} onChange={(rating) => updateTestimonial(testimonial.id, { rating: Number(rating) })} />
+                <div className="sm:col-span-2">
+                  <Field label="Review" value={testimonial.review} onChange={(review) => updateTestimonial(testimonial.id, { review })} textarea />
+                </div>
+                <div className="sm:col-span-2">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="text-red-700"
+                    onClick={() =>
+                      setHome((current) => ({
+                        ...current,
+                        testimonials: {
+                          ...current.testimonials,
+                          items: current.testimonials.items.filter((item) => item.id !== testimonial.id),
+                        },
+                      }))
+                    }
+                  >
+                    <Trash2 className="size-4" aria-hidden="true" /> Remove testimonial
+                  </Button>
+                </div>
               </div>
             </div>
-          ))}
-        </div>
-      </section>
+          </details>
+        ))}
+      </Section>
 
+      </div>
+      <div data-editor-panel="footer" hidden={activePanel !== "footer"}>
       <Section
         title="Bottom CTA"
         description="Final conversion band near the footer."
@@ -1496,7 +1444,7 @@ export default function SiteSettingsEditor({
       </Section>
 
       <Section
-        id="reviews"
+        id="newsletter"
         title="Newsletter"
         description="Subscribe strip at the bottom of the homepage."
         icon={Newspaper}
@@ -1524,16 +1472,115 @@ export default function SiteSettingsEditor({
         />
       </Section>
 
-      <div className="pointer-events-none sticky bottom-4 z-20 flex justify-center">
-        <div className="pointer-events-auto flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-white/90 px-3 py-2.5 shadow-[0_16px_40px_-18px_rgba(15,23,42,0.45)] backdrop-blur-md">
-          <p className="hidden px-2 text-xs font-medium text-slate-500 sm:block">
-            Changes apply live after save
-          </p>
-          <Button type="submit" size="md" disabled={saving}>
-            {saving ? "Saving..." : "Save all changes"}
-          </Button>
-        </div>
       </div>
+      <div data-editor-panel="pages" hidden={activePanel !== "pages"}>
+        {activePanel === "pages" && (
+          <EditorialEditor home={home} onChange={(patch) => setHome((current) => ({ ...current, ...patch }))} />
+        )}
+      </div>
+      </fieldset>
     </form>
+    </UploadActivity.Provider>
+  );
+}
+
+function EventEditorBlock({
+  title,
+  events,
+  onChange,
+}: {
+  title: string;
+  events: HomeEvent[];
+  onChange: (events: HomeEvent[]) => void;
+}) {
+  function update(index: number, patch: Partial<HomeEvent>) {
+    const next = [...events];
+    next[index] = { ...next[index], ...patch };
+    onChange(next);
+  }
+
+  return (
+    <div className="space-y-3 rounded-2xl border border-stone-200 bg-white p-4">
+      <div className="flex items-center justify-between gap-2">
+        <h4 className="text-sm font-bold uppercase tracking-wide text-brand">
+          {title}
+        </h4>
+        <button
+          type="button"
+          className="inline-flex items-center gap-1.5 rounded-xl border border-brand/30 bg-brand-soft px-3 py-1.5 text-xs font-semibold text-brand"
+          onClick={() =>
+            onChange([
+              ...events,
+              {
+                id: `event-${Date.now()}`,
+                title: "New event",
+                date: new Date().toISOString().slice(0, 10),
+                location: "India",
+                description: "Short event description",
+                image:
+                  "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=1200&q=80",
+                href: "/contact",
+              },
+            ])
+          }
+        >
+          <Plus className="h-3.5 w-3.5" />
+          Add
+        </button>
+      </div>
+      {events.map((event, index) => (
+        <div
+          key={event.id}
+          className="space-y-2 rounded-xl border border-stone-100 bg-stone-50/70 p-3"
+        >
+          <div className="flex justify-end">
+            <button
+              type="button"
+              className="text-xs font-semibold text-red-600 hover:underline"
+              onClick={() => onChange(events.filter((_, i) => i !== index))}
+            >
+              Remove
+            </button>
+          </div>
+          <div className="grid gap-2 md:grid-cols-2">
+            <Field
+              label="Title"
+              value={event.title}
+              onChange={(v) => update(index, { title: v })}
+            />
+            <Field
+              label="Date"
+              type="date"
+              value={event.date}
+              onChange={(v) => update(index, { date: v })}
+            />
+            <Field
+              label="Location"
+              value={event.location}
+              onChange={(v) => update(index, { location: v })}
+            />
+            <Field
+              label="Link URL"
+              value={event.href}
+              onChange={(v) => update(index, { href: v })}
+            />
+          </div>
+          <ImageField
+            label="Image"
+            value={event.image}
+            onChange={(v) => update(index, { image: v })}
+          />
+          <Field
+            label="Description"
+            value={event.description}
+            textarea
+            onChange={(v) => update(index, { description: v })}
+          />
+        </div>
+      ))}
+      {events.length === 0 ? (
+        <p className="text-center text-sm text-muted">No events yet.</p>
+      ) : null}
+    </div>
   );
 }

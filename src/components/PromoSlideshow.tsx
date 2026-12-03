@@ -2,92 +2,41 @@
 
 import Image from "next/image";
 import { useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { PromoSlide } from "@/lib/site-settings";
 
-export type { PromoSlide };
-
-export default function PromoSlideshow({
-  slides = [],
-  intervalMs = 5000,
-}: {
-  slides?: PromoSlide[];
-  intervalMs?: number;
-}) {
+export default function PromoSlideshow({ slides }: { slides: PromoSlide[] }) {
   const [index, setIndex] = useState(0);
-  const [paused, setPaused] = useState(false);
   const total = slides.length;
 
   useEffect(() => {
-    if (total <= 1 || paused) return;
-    const timer = window.setInterval(() => {
-      setIndex((i) => (i + 1) % total);
-    }, intervalMs);
-    return () => window.clearInterval(timer);
-  }, [total, paused, intervalMs]);
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    if (total < 2 || reducedMotion.matches) return;
 
-  if (!total) return null;
+    const timer = window.setInterval(() => {
+      if (!reducedMotion.matches && !document.hidden) {
+        setIndex((current) => (current + 1) % total);
+      }
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [total]);
 
   return (
-    <div
-      className="absolute inset-0"
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
-    >
-      {slides.map((item, i) => (
-        <div
-          key={item.id}
+    <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+      {slides.map((slide, slideIndex) => (
+        <Image
+          key={slide.id}
+          src={slide.image}
+          alt=""
+          fill
+          preload={slideIndex === 0}
+          sizes="100vw"
           className={cn(
-            "absolute inset-0 transition-opacity duration-700",
-            i === index ? "opacity-100" : "opacity-0",
+            "object-cover object-center transition-opacity duration-700 motion-reduce:transition-none",
+            slideIndex === index % total ? "opacity-100" : "opacity-0",
           )}
-          aria-hidden={i !== index}
-        >
-          <Image
-            src={item.image}
-            alt={item.title}
-            fill
-            priority={i === 0}
-            className="object-cover"
-            sizes="100vw"
-          />
-        </div>
+        />
       ))}
-      <div className="absolute inset-0 bg-gradient-to-b from-stone-950/55 via-stone-950/35 to-stone-950/70" />
-
-      <div className="absolute bottom-6 left-1/2 z-10 flex -translate-x-1/2 items-center gap-3">
-        <button
-          type="button"
-          aria-label="Previous slide"
-          onClick={() => setIndex((i) => (i - 1 + total) % total)}
-          className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/20 text-white backdrop-blur hover:bg-white/35"
-        >
-          <ChevronLeft className="h-4 w-4" />
-        </button>
-        <div className="flex gap-1.5">
-          {slides.map((item, i) => (
-            <button
-              key={item.id}
-              type="button"
-              aria-label={`Go to slide ${i + 1}`}
-              onClick={() => setIndex(i)}
-              className={cn(
-                "h-2 w-2 rounded-full transition",
-                i === index ? "bg-white" : "bg-white/40 hover:bg-white/70",
-              )}
-            />
-          ))}
-        </div>
-        <button
-          type="button"
-          aria-label="Next slide"
-          onClick={() => setIndex((i) => (i + 1) % total)}
-          className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/20 text-white backdrop-blur hover:bg-white/35"
-        >
-          <ChevronRight className="h-4 w-4" />
-        </button>
-      </div>
     </div>
   );
 }

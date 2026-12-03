@@ -1,56 +1,69 @@
+import { getSiteSettings } from "@/lib/site-settings.server";
 import type { Metadata } from "next";
+import { ArrowUpRight, Briefcase, CalendarDays, MessagesSquare } from "lucide-react";
 import Button from "@/components/Button";
 import IconBadge from "@/components/IconBadge";
 import PageHero from "@/components/PageHero";
 import SectionHeading from "@/components/SectionHeading";
-import { services } from "@/data/services";
 
-export const metadata: Metadata = {
-  title: "Services",
-  description:
-    "Domestic and international tours, honeymoon packages, family holidays, corporate trips, hotels, flights and cab bookings.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { company, home } = await getSiteSettings();
+  const copy = home.editorial.services;
+  return { title: copy.seoTitle, description: copy.seoDescription.replaceAll("{brand}", company.name) };
+}
 
-export default function ServicesPage() {
+export default async function ServicesPage() {
+  const { home } = await getSiteSettings();
+  const copy = home.editorial.services;
   return (
     <>
       <PageHero
-        title="Our Travel Services"
-        description="End-to-end travel solutions for leisure travellers, honeymooners, families and corporate groups."
-        image="https://images.unsplash.com/photo-1436491865332-7a61a109cc05?w=1600&q=80"
-      />
+        icon={Briefcase}
+        title={copy.heroTitle}
+        description={copy.heroDescription}
+        image={copy.heroImage}
+      >
+        <Button href={copy.linkPlanACustomTrip} variant="accent"><CalendarDays size={17} aria-hidden="true" />{copy.buttonPlanACustomTrip}</Button>
+      </PageHero>
 
-      <section className="section-pad">
+      <section className="section-pad travel-surface">
         <div className="container-page">
           <SectionHeading
-            title="Everything You Need for a Smooth Journey"
-            description="From itinerary design to transport and stays — we coordinate the complete experience."
+            title={copy.sectionEverythingYouNeedForTitle}
+            description={copy.sectionEverythingYouNeedForDescription}
           />
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-            {services.map((service) => (
-              <article
-                key={service.id}
-                className="card-lift rounded-2xl border border-border bg-white p-6"
-              >
-                <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-brand text-white">
-                  <IconBadge name={service.icon} />
-                </div>
-                <h3 className="text-xl">{service.title}</h3>
-                <p className="mt-3 text-sm leading-relaxed text-muted">
-                  {service.description}
-                </p>
-              </article>
-            ))}
+            {home.services.items.map((service) => {
+              const link = home.lists.serviceButtons.find(({ target, href, label }) => target === service.id && href && label);
+              return (
+                <article
+                  key={service.id}
+                  className="travel-panel flex h-full flex-col p-5 sm:p-6"
+                >
+                  <div className="travel-icon mb-4">
+                    <IconBadge name={service.icon} />
+                  </div>
+                  <h3 className="text-xl text-navy">{service.title}</h3>
+                  <p className="mt-3 leading-relaxed text-muted">
+                    {service.description}
+                  </p>
+                  {link ? (
+                    <div className="mt-auto pt-4">
+                      <Button href={link.href} variant="outline">{link.label}<ArrowUpRight size={16} aria-hidden="true" /></Button>
+                    </div>
+                  ) : null}
+                </article>
+              );
+            })}
           </div>
 
-          <div className="mt-12 rounded-3xl bg-stone-950 px-6 py-10 text-center text-white md:px-10">
-            <h2 className="text-3xl">Need a custom travel plan?</h2>
-            <p className="mx-auto mt-3 max-w-2xl text-stone-300">
-              Tell us your destination, dates and budget — we will design a
-              package that fits your style of travel.
+          <div className="travel-banner mt-12 px-6 py-10 text-center md:px-10">
+            <h2 className="text-3xl">{copy.headingNeedACustomTravelPlan}</h2>
+            <p className="mx-auto mt-3 max-w-2xl text-slate-200">
+              {copy.textTellUsYourDestinationDates}
             </p>
-            <Button href="/contact" className="mt-6" variant="accent" size="lg">
-              Request a Custom Quote
+            <Button href={copy.linkRequestACustomQuote} className="mt-6" variant="accent" size="lg">
+              <MessagesSquare size={17} aria-hidden="true" />{copy.buttonRequestACustomQuote}
             </Button>
           </div>
         </div>

@@ -17,9 +17,9 @@ export async function GET() {
 }
 
 const schema = z.object({
-  title: z.string().min(2),
-  destination: z.string().min(1),
-  travelDate: z.string().optional(),
+  title: z.string().trim().min(2, "Enter a title with at least two characters."),
+  destination: z.string().trim().min(1, "Enter a destination."),
+  travelDate: z.union([z.iso.date(), z.literal("")]).optional(),
   travellers: z.number().int().min(1).max(50).optional(),
   budget: z.string().optional(),
   notes: z.string().optional(),
@@ -31,7 +31,11 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Please log in." }, { status: 401 });
   }
 
-  const body = schema.parse(await req.json());
+  const parsed = schema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) {
+    return NextResponse.json({ error: parsed.error.issues[0]?.message || "Invalid plan details." }, { status: 400 });
+  }
+  const body = parsed.data;
   const plan = await prisma.savedPlan.create({
     data: {
       userId: session.id,

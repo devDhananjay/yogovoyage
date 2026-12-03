@@ -7,7 +7,8 @@ export const company = {
   phoneRaw: "919310826295",
   email: "info@yogovoyage.com",
   whatsapp: "919310826295",
-  address: "412, Horizon Plaza, Connaught Place, New Delhi – 110001, India",
+  address:
+    "F-54 3RD FLOOR, opposite SARASWATI APARTMENT, Madhu Vihar, I.P.Extension, Patparganj, New Delhi, Delhi, 110092",
   workingHours: "Mon – Sat: 9:00 AM – 7:00 PM",
   logo: "/logo.jpg",
   logoMark: "/logo-square.jpg",

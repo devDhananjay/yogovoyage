@@ -8,6 +8,7 @@ const schema = z.object({
   email: z.string().email(),
   phone: z.string().optional(),
   password: z.string().min(6),
+  packageEmailOptIn: z.boolean().optional(),
 });
 
 export async function POST(req: Request) {
@@ -30,6 +31,7 @@ export async function POST(req: Request) {
         phone: body.phone?.trim() || null,
         passwordHash: await hashPassword(body.password),
         role: "USER",
+        packageEmailOptIn: body.packageEmailOptIn ?? false,
       },
     });
 

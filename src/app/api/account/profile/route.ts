@@ -4,8 +4,9 @@ import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 
 const schema = z.object({
-  name: z.string().min(2),
+  name: z.string().trim().min(2),
   phone: z.string().optional(),
+  packageEmailOptIn: z.boolean().optional(),
 });
 
 export async function PATCH(req: Request) {
@@ -21,8 +22,9 @@ export async function PATCH(req: Request) {
       data: {
         name: body.name.trim(),
         phone: body.phone?.trim() || null,
+        packageEmailOptIn: body.packageEmailOptIn,
       },
-      select: { id: true, name: true, email: true, phone: true, role: true },
+      select: { id: true, name: true, email: true, phone: true, role: true, packageEmailOptIn: true },
     });
     return NextResponse.json({ ok: true, user });
   } catch {

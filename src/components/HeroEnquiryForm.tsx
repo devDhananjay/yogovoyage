@@ -1,20 +1,21 @@
 "use client";
 
 import { FormEvent, useState } from "react";
-import { MessageCircle } from "lucide-react";
+import { CalendarDays, IndianRupee, MapPin, MessageCircle, Phone, UserRound, Users } from "lucide-react";
 import { budgetOptions } from "@/data/company";
-import { destinations } from "@/data/destinations";
+import { useCatalog, useSiteSettings } from "./SiteSettingsProvider";
 import {
   isValidIndianMobile,
-  openEnquiryNotifications,
   todayISODate,
 } from "@/lib/enquiry";
 import { markGuestEnquiryDone } from "@/lib/guest-gate";
-import { useAccessGate } from "./AccessGate";
 import Button from "./Button";
+import EnquiryReceipt from "./EnquiryReceipt";
+import type { EnquiryDelivery } from "@/lib/enquiry";
 
 export default function HeroEnquiryForm({ className }: { className?: string }) {
-  const { refresh } = useAccessGate();
+  const copy = useSiteSettings().home.editorial.homeEnquiry;
+  const { destinations } = useCatalog();
   const minDate = todayISODate();
   const [form, setForm] = useState({
     name: "",
@@ -25,13 +26,14 @@ export default function HeroEnquiryForm({ className }: { className?: string }) {
     budget: "",
   });
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
+  const [delivery, setDelivery] = useState<EnquiryDelivery>();
   const [submitting, setSubmitting] = useState(false);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
+    if (submitting) return;
+    setDelivery(undefined);
     setError("");
-    setSuccess("");
 
     if (!form.name.trim() || form.name.trim().length < 2) {
       setError("Please enter your full name.");
@@ -51,7 +53,7 @@ export default function HeroEnquiryForm({ className }: { className?: string }) {
     }
 
     const travellers = Number(form.travellers);
-    if (!travellers || travellers < 1 || travellers > 50) {
+    if (!Number.isInteger(travellers) || travellers < 1 || travellers > 50) {
       setError("Number of travellers should be between 1 and 50.");
       return;
     }
@@ -70,31 +72,17 @@ export default function HeroEnquiryForm({ className }: { className?: string }) {
           budget: form.budget,
         }),
       });
-      const data = (await res.json()) as {
-        ok?: boolean;
-        error?: string;
-        whatsappUrl?: string;
-        mailtoUrl?: string;
-        emailSent?: boolean;
-      };
+      const data = (await res.json()) as EnquiryDelivery;
       if (!res.ok || !data.ok) {
         setError(data.error || "Could not submit. Please try again.");
         setSubmitting(false);
         return;
       }
 
-      markGuestEnquiryDone();
-      await refresh();
-      openEnquiryNotifications({
-        whatsappUrl: data.whatsappUrl,
-        mailtoUrl: data.emailSent ? undefined : data.mailtoUrl,
-      });
-
-      setSuccess(
-        data.emailSent
-          ? "Quote request sent — our team was emailed and WhatsApp is ready for follow-up."
-          : "We've prepared WhatsApp and Email for our team. Confirm both so we can share your free quote.",
-      );
+      const sent = data.emailSent || data.whatsappApiSent;
+      if (sent) markGuestEnquiryDone();
+      setDelivery(data);
+      if (!sent) return;
       setForm({
         name: "",
         phone: "",
@@ -116,38 +104,37 @@ export default function HeroEnquiryForm({ className }: { className?: string }) {
       className={`rounded-3xl border border-border bg-white p-5 shadow-[0_20px_60px_rgba(26,71,137,0.12)] md:p-8 ${className || ""}`}
       noValidate
     >
-      <h2 className="text-2xl text-brand md:text-3xl">Plan your trip</h2>
+      <h2 className="text-2xl text-brand md:text-3xl">{copy.headingPlanYourTrip}</h2>
       <p className="mt-2 text-sm text-muted md:text-base">
-        Share a few details — we&apos;ll notify our team on WhatsApp and Email
-        with your quote request.
+        {copy.textShareAFewDetailsWell}
       </p>
 
       <div className="mt-5 grid items-start gap-3 sm:grid-cols-2">
         <label className="form-field">
-          <span>Your Name *</span>
+          <span><UserRound aria-hidden="true" />{copy.labelYourName}</span>
           <input
             value={form.name}
             onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
             className="form-control"
-            placeholder="Full name"
+            placeholder={copy.placeholderFullName}
             autoComplete="name"
           />
         </label>
 
         <label className="form-field">
-          <span>Phone *</span>
+          <span><Phone aria-hidden="true" />{copy.labelPhone}</span>
           <input
             value={form.phone}
             onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
             className="form-control"
-            placeholder="10-digit mobile"
+            placeholder={copy.placeholder10DigitMobile}
             inputMode="numeric"
             autoComplete="tel"
           />
         </label>
 
         <label className="form-field">
-          <span>Destination</span>
+          <span><MapPin aria-hidden="true" />{copy.labelDestination}</span>
           <select
             value={form.destination}
             onChange={(e) =>
@@ -155,18 +142,18 @@ export default function HeroEnquiryForm({ className }: { className?: string }) {
             }
             className="form-control"
           >
-            <option value="">Select destination</option>
+            <option value="">{copy.optionSelectDestination}</option>
             {destinations.map((d) => (
               <option key={d.id} value={d.name}>
                 {d.name}
               </option>
             ))}
-            <option value="Other">Other</option>
+            <option value="Other">{copy.optionOther}</option>
           </select>
         </label>
 
         <label className="form-field">
-          <span>Travel Date</span>
+          <span><CalendarDays aria-hidden="true" />{copy.labelTravelDate}</span>
           <input
             type="date"
             min={minDate}
@@ -179,7 +166,7 @@ export default function HeroEnquiryForm({ className }: { className?: string }) {
         </label>
 
         <label className="form-field">
-          <span>Number of Travellers</span>
+          <span><Users aria-hidden="true" />{copy.labelNumberOfTravellers}</span>
           <input
             type="number"
             min={1}
@@ -193,13 +180,13 @@ export default function HeroEnquiryForm({ className }: { className?: string }) {
         </label>
 
         <label className="form-field">
-          <span>Budget</span>
+          <span><IndianRupee aria-hidden="true" />{copy.labelBudget}</span>
           <select
             value={form.budget}
             onChange={(e) => setForm((f) => ({ ...f, budget: e.target.value }))}
             className="form-control"
           >
-            <option value="">Select budget</option>
+            <option value="">{copy.optionSelectBudget}</option>
             {budgetOptions.map((b) => (
               <option key={b} value={b}>
                 {b}
@@ -214,11 +201,7 @@ export default function HeroEnquiryForm({ className }: { className?: string }) {
           {error}
         </p>
       ) : null}
-      {success ? (
-        <p className="mt-3 text-sm text-green-700" role="status">
-          {success}
-        </p>
-      ) : null}
+      {delivery && <EnquiryReceipt delivery={delivery} sentMessage="Your quote request was sent." onSend={markGuestEnquiryDone} />}
 
       <Button
         type="submit"
@@ -226,8 +209,8 @@ export default function HeroEnquiryForm({ className }: { className?: string }) {
         size="lg"
         disabled={submitting}
       >
-        <MessageCircle className="h-4 w-4" />
-        {submitting ? "Sending..." : "Get Free Quote"}
+        <MessageCircle className="h-4 w-4" aria-hidden="true" />
+        {submitting ? copy.sendingButton : copy.submitButton}
       </Button>
     </form>
   );

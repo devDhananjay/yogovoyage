@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { cache } from "react";
 import { SignJWT, jwtVerify } from "jose";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/db";
@@ -25,12 +26,13 @@ export async function verifyPassword(password: string, hash: string) {
   return bcrypt.compare(password, hash);
 }
 
-export async function createSession(user: SessionUser) {
+export async function createSession(user: SessionUser & { sessionVersion?: number }) {
   const token = await new SignJWT({
     sub: user.id,
     email: user.email,
     name: user.name,
     role: user.role,
+    version: user.sessionVersion ?? 0,
   })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
@@ -52,7 +54,7 @@ export async function destroySession() {
   jar.delete(COOKIE);
 }
 
-export async function getSession(): Promise<SessionUser | null> {
+const readSessionUser = cache(async () => {
   const jar = await cookies();
   const token = jar.get(COOKIE)?.value;
   if (!token) return null;
@@ -60,15 +62,20 @@ export async function getSession(): Promise<SessionUser | null> {
   try {
     const { payload } = await jwtVerify(token, secretKey());
     if (!payload.sub || typeof payload.email !== "string") return null;
-    return {
-      id: payload.sub,
-      email: payload.email,
-      name: String(payload.name || ""),
-      role: String(payload.role || "USER"),
-    };
+    const user = await prisma.user.findUnique({
+      where: { id: payload.sub },
+      select: { id: true, email: true, name: true, role: true, phone: true, createdAt: true, active: true, sessionVersion: true, packageEmailOptIn: true },
+    });
+    if (!user?.active || user.sessionVersion !== (payload.version ?? 0)) return null;
+    return user;
   } catch {
     return null;
   }
+});
+
+export async function getSession(): Promise<SessionUser | null> {
+  const user = await readSessionUser();
+  return user && { id: user.id, email: user.email, name: user.name, role: user.role };
 }
 
 export async function requireUser() {
@@ -83,18 +90,4 @@ export async function requireAdmin() {
   return session;
 }
 
-export async function getCurrentUser() {
-  const session = await getSession();
-  if (!session) return null;
-  return prisma.user.findUnique({
-    where: { id: session.id },
-    select: {
-      id: true,
-      email: true,
-      name: true,
-      phone: true,
-      role: true,
-      createdAt: true,
-    },
-  });
-}
+export const getCurrentUser = readSessionUser;

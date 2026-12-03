@@ -1,10 +1,17 @@
 import Link from "next/link";
+import Image from "next/image";
 import { redirect } from "next/navigation";
-import { ArrowUpRight, Shield } from "lucide-react";
+import { ArrowUpRight, Shield, UserRound } from "lucide-react";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { getSiteSettings } from "@/lib/site-settings";
+import { getSiteSettings } from "@/lib/site-settings.server";
+import { readPackageStays } from "@/lib/package-stays";
+import { readPackageDetails } from "@/lib/package-details.server";
+import { readPackageDraft } from "@/lib/package-draft.server";
+import { adminUserSelect, toAdminUser } from "@/lib/admin-users.server";
+import type { ItineraryDay } from "@/types";
 import AdminClient from "./AdminClient";
+import "./admin-workspace.css";
 
 export const dynamic = "force-dynamic";
 
@@ -13,67 +20,52 @@ export default async function AdminPage() {
   if (!session) redirect("/login?next=/admin");
   if (session.role !== "SUPERADMIN") redirect("/account");
 
-  const [destinations, packages, users, favCount, planCount, siteSettings] =
+  const [destinations, packages, drafts, users, favCount, planCount, visitorCount, siteSettings] =
     await Promise.all([
       prisma.destination.findMany({
         orderBy: { updatedAt: "desc" },
         include: { _count: { select: { packages: true } } },
       }),
       prisma.package.findMany({ orderBy: { updatedAt: "desc" } }),
+      prisma.packageDraft.findMany({
+        where: { userId: session.id },
+        orderBy: { updatedAt: "desc" },
+      }),
       prisma.user.findMany({
         orderBy: { createdAt: "desc" },
-        select: {
-          id: true,
-          name: true,
-          email: true,
-          phone: true,
-          role: true,
-          createdAt: true,
-          _count: {
-            select: { favorites: true, savedPlans: true, pastTrips: true },
-          },
-        },
+        select: adminUserSelect,
       }),
       prisma.favorite.count(),
       prisma.savedPlan.count(),
+      prisma.siteVisitor.count(),
       getSiteSettings(),
     ]);
 
   return (
     <div className="admin-shell min-h-screen">
-      <div className="border-b border-white/10 bg-[#0f274d] text-white">
-        <div className="container-page flex flex-wrap items-center justify-between gap-4 py-5 md:py-6">
-          <div className="min-w-0">
-            <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-sky-200/90">
-              <Shield className="h-3.5 w-3.5" />
-              Yogo Voyage · Superadmin
-            </p>
-            <h1 className="mt-1.5 text-2xl font-bold tracking-tight md:text-3xl">
-              Content & pricing control
-            </h1>
-            <p className="mt-1 text-sm text-slate-300">
-              Signed in as {session.name || session.email}
-            </p>
+      <header className="admin-topbar">
+        <div className="admin-topbar-inner">
+          <div className="admin-topbar-brand">
+            <Image src={siteSettings.company.logoMark} width={42} height={42} alt="" className="size-10 shrink-0 rounded-xl bg-white object-contain" />
+            <div className="min-w-0">
+              <h1>{siteSettings.company.name}</h1>
+              <p><Shield size={13} aria-hidden="true" /> Superadmin</p>
+            </div>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <Link
-              href="/"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-white/20 bg-white/5 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/10"
-            >
+          <div className="admin-topbar-actions">
+            <Link href="/">
               View website
-              <ArrowUpRight className="h-4 w-4" />
+              <ArrowUpRight size={15} aria-hidden="true" />
             </Link>
-            <Link
-              href="/account"
-              className="inline-flex items-center rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-brand transition hover:bg-sky-50"
-            >
-              My account
+            <Link href="/account" title={session.name || session.email} aria-label="My account">
+              <UserRound size={16} aria-hidden="true" />
+              <span className="max-w-[12rem] truncate">{session.name || "My account"}</span>
             </Link>
           </div>
         </div>
-      </div>
+      </header>
 
-      <div className="container-page py-6 md:py-8">
+      <div className="admin-workspace-frame">
         <AdminClient
           stats={{
             destinations: destinations.length,
@@ -81,6 +73,7 @@ export default async function AdminPage() {
             users: users.length,
             favorites: favCount,
             plans: planCount,
+            visitors: visitorCount,
             livePackages: packages.filter((p) => p.published).length,
             featuredPackages: packages.filter((p) => p.featured).length,
           }}
@@ -124,11 +117,12 @@ export default async function AdminPage() {
             gallery: safeParse(p.gallery),
             inclusions: safeParse(p.inclusions),
             exclusions: safeParse(p.exclusions),
-            hotels: safeParse(p.hotels),
+            ...readPackageStays(p.hotels),
             transportation: safeParse(p.transportation),
             importantInfo: safeParse(p.importantInfo),
+            detailContent: readPackageDetails(p.detailContent),
             itinerary: safeParseJson<
-              Array<{ day: number; title: string; description: string }>
+              ItineraryDay[]
             >(p.itinerary, []),
             faqs: safeParseJson<Array<{ question: string; answer: string }>>(
               p.faqs,
@@ -136,17 +130,12 @@ export default async function AdminPage() {
             ),
             updatedAt: p.updatedAt.toISOString(),
           }))}
-          users={users.map((u) => ({
-            id: u.id,
-            name: u.name,
-            email: u.email,
-            phone: u.phone,
-            role: u.role,
-            createdAt: u.createdAt.toISOString(),
-            favorites: u._count.favorites,
-            savedPlans: u._count.savedPlans,
-            pastTrips: u._count.pastTrips,
-          }))}
+          drafts={drafts.map((row) => {
+            const { id, name, updatedAt, revision } = readPackageDraft(row);
+            return { id, name, updatedAt, revision };
+          })}
+          users={users.map(toAdminUser)}
+          currentUserId={session.id}
           siteSettings={siteSettings}
         />
       </div>

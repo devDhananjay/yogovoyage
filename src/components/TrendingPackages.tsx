@@ -1,21 +1,23 @@
 "use client";
 
 import { useState } from "react";
+import { ArrowUpRight, Compass } from "lucide-react";
 import PackageCard from "@/components/PackageCard";
 import SectionHeading from "@/components/SectionHeading";
 import Button from "@/components/Button";
-import { packages } from "@/data/packages";
+import { useCatalog, useSiteSettings } from "./SiteSettingsProvider";
 import type { PackageCategory } from "@/types";
-import { ArrowRight } from "lucide-react";
-
-const tabs: { id: PackageCategory | "all"; label: string }[] = [
-  { id: "international", label: "International" },
-  { id: "domestic", label: "India & Around" },
-  { id: "all", label: "Recommended" },
-];
+import { categoryIcons } from "@/lib/travel-icons";
 
 export default function TrendingPackages() {
-  const [active, setActive] = useState<(typeof tabs)[number]["id"]>(
+  const copy = useSiteSettings().home.editorial.trending;
+  const { packages } = useCatalog();
+  const tabs = [
+    { id: "international", label: copy.internationalTab, Icon: categoryIcons.international },
+    { id: "domestic", label: copy.domesticTab, Icon: categoryIcons.domestic },
+    { id: "all", label: copy.allTab, Icon: Compass },
+  ] as const;
+  const [active, setActive] = useState<PackageCategory | "all">(
     "international",
   );
 
@@ -28,27 +30,28 @@ export default function TrendingPackages() {
       : packages.filter((p) => p.category === active).slice(0, 6);
 
   return (
-    <section className="section-pad">
+    <section className="section-pad border-y border-border bg-linear-to-b from-surface to-white">
       <div className="container-page">
         <SectionHeading
-          eyebrow="Recommended packages"
-          title="Trending holidays travellers are booking"
-          description="Browse domestic and international favourites with transparent starting prices and traveller ratings."
+          eyebrow={copy.sectionHandpickedHolidaysForEveryEyebrow}
+          title={copy.sectionHandpickedHolidaysForEveryTitle}
+          description={copy.sectionHandpickedHolidaysForEveryDescription}
         />
 
-        <div className="mb-8 flex flex-wrap gap-2">
-          {tabs.map((tab) => (
+        <div className="mb-8 flex flex-wrap justify-center gap-2" role="group" aria-label="Filter featured packages">
+          {tabs.map(({ id, label, Icon }) => (
             <button
-              key={tab.id}
+              key={id}
               type="button"
-              onClick={() => setActive(tab.id)}
-              className={`rounded-full px-4 py-2 text-sm font-medium transition ${
-                active === tab.id
-                  ? "bg-brand text-white"
-                  : "border border-border bg-white text-stone-700 hover:border-brand hover:text-brand"
+              aria-pressed={active === id}
+              onClick={() => setActive(id)}
+              className={`inline-flex min-h-11 items-center gap-1.5 rounded-full border px-5 py-2.5 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
+                active === id
+                  ? "border-navy bg-navy text-white shadow-md"
+                  : "border-border bg-white text-foreground hover:border-brand hover:text-brand"
               }`}
             >
-              {tab.label}
+              <Icon size={16} aria-hidden="true" />{label}
             </button>
           ))}
         </div>
@@ -64,11 +67,18 @@ export default function TrendingPackages() {
             href={
               active === "all"
                 ? "/packages"
-                : `/packages?category=${active}`
+                : active === "international"
+                  ? "/international-tours"
+                  : "/domestic-tours"
             }
-            variant="outline"
+            size="lg"
           >
-            View All Packages <ArrowRight className="h-4 w-4" />
+            {active === "all"
+              ? copy.allButton
+              : active === "international"
+                ? copy.internationalButton
+                : copy.domesticButton}
+            <ArrowUpRight size={17} aria-hidden="true" />
           </Button>
         </div>
       </div>

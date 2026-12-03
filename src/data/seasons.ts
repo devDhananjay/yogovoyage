@@ -1,5 +1,16 @@
 export type SeasonId = "winter" | "summer" | "monsoon";
 
+export function getCurrentSeason(): SeasonId {
+  const month = Number(new Intl.DateTimeFormat("en-IN", {
+    month: "numeric",
+    timeZone: "Asia/Kolkata",
+  }).format(new Date()));
+
+  if (month >= 6 && month <= 9) return "monsoon";
+  if (month >= 3 && month <= 5) return "summer";
+  return "winter";
+}
+
 export type SeasonConfig = {
   id: SeasonId;
   label: string;

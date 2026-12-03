@@ -19,23 +19,26 @@ export async function GET() {
 }
 
 const postSchema = z.object({
-  packageId: z.string().optional(),
-  packageSlug: z.string().optional(),
+  packageId: z.string().trim().min(1).optional(),
+  packageSlug: z.string().trim().min(1).optional(),
 });
 
 async function resolvePackageId(input: {
   packageId?: string;
   packageSlug?: string;
-}) {
+}, publishedOnly = false) {
+  const published = publishedOnly ? { published: true } : {};
   if (input.packageId) {
     const byId = await prisma.package.findUnique({
-      where: { id: input.packageId },
+      where: { id: input.packageId, ...published },
+      select: { id: true },
     });
     if (byId) return byId.id;
   }
   if (input.packageSlug) {
     const bySlug = await prisma.package.findUnique({
-      where: { slug: input.packageSlug },
+      where: { slug: input.packageSlug, ...published },
+      select: { id: true },
     });
     if (bySlug) return bySlug.id;
   }
@@ -48,8 +51,11 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Please log in." }, { status: 401 });
   }
 
-  const body = postSchema.parse(await req.json());
-  const packageId = await resolvePackageId(body);
+  const body = postSchema.safeParse(await req.json().catch(() => null));
+  if (!body.success || (!body.data.packageId && !body.data.packageSlug)) {
+    return NextResponse.json({ error: "Choose a package to save." }, { status: 400 });
+  }
+  const packageId = await resolvePackageId(body.data, true);
   if (!packageId) {
     return NextResponse.json({ error: "Package not found." }, { status: 404 });
   }

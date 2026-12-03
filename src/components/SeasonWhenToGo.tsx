@@ -2,11 +2,11 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, CloudRain, Snowflake, Sun } from "lucide-react";
+import { useRef, useState } from "react";
+import { CalendarDays, ChevronLeft, ChevronRight, CloudRain, Snowflake, Sun } from "lucide-react";
 import { formatPrice } from "@/data/company";
-import { getPackageBySlug } from "@/data/packages";
-import { seasons, type SeasonId } from "@/data/seasons";
+import { useCatalog, useSiteSettings } from "./SiteSettingsProvider";
+import type { SeasonId } from "@/data/seasons";
 import { cn } from "@/lib/utils";
 
 const seasonIcons: Record<SeasonId, typeof Snowflake> = {
@@ -15,65 +15,61 @@ const seasonIcons: Record<SeasonId, typeof Snowflake> = {
   monsoon: CloudRain,
 };
 
-function currentSeasonDefault(): SeasonId {
-  const month = new Date().getMonth(); // 0–11
-  if (month >= 5 && month <= 8) return "monsoon"; // Jun–Sep
-  if (month >= 2 && month <= 4) return "summer"; // Mar–May
-  return "winter";
-}
-
-export default function SeasonWhenToGo() {
-  const [active, setActive] = useState<SeasonId>("monsoon");
+export default function SeasonWhenToGo({ initialSeason }: { initialSeason: SeasonId }) {
+  const { home } = useSiteSettings();
+  const copy = home.editorial.seasons;
+  const seasons = home.lists.seasonalCards;
+  const { packages } = useCatalog();
+  const [active, setActive] = useState(initialSeason);
   const scrollerRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    setActive(currentSeasonDefault());
-  }, []);
-
-  const season = seasons.find((s) => s.id === active) ?? seasons[2];
-  const tours = season.packageSlugs
-    .map((slug) => getPackageBySlug(slug))
+  const season = seasons.find((item) => item.season === active) ?? seasons[0];
+  if (!season) return null;
+  const tours = [...new Set(season.slugs.split(",").map((slug) => slug.trim()).filter(Boolean))]
+    .map((slug) => packages.find((item) => item.slug === slug))
     .filter((p): p is NonNullable<typeof p> => Boolean(p));
 
   const scrollBy = (dir: -1 | 1) => {
     const el = scrollerRef.current;
     if (!el) return;
-    el.scrollBy({ left: dir * Math.min(320, el.clientWidth * 0.75), behavior: "smooth" });
+    el.scrollBy({ left: dir * Math.min(320, el.clientWidth * 0.75), behavior: "auto" });
   };
 
   return (
     <section className="relative isolate overflow-hidden py-16 md:py-20">
       <div className="absolute inset-0">
-        <Image
-          key={season.id}
-          src={season.background}
+        {season.image && <Image
+          key={season.season}
+          src={season.image}
           alt=""
           fill
-          className="object-cover opacity-35 transition-opacity duration-500"
+          className="object-cover opacity-40"
           sizes="100vw"
-        />
+        />}
         <div className="absolute inset-0 bg-gradient-to-b from-white/85 via-white/80 to-white/90" />
       </div>
 
       <div className="container-page relative">
         <h2 className="text-center text-3xl text-foreground md:text-4xl">
-          Not Sure When to Go or Where to Go?
+          {copy.headingNotSureWhenToGo}
         </h2>
 
-        <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-          {seasons.map((s) => {
-            const Icon = seasonIcons[s.id];
-            const isActive = active === s.id;
+        <div className="mt-8 flex flex-wrap items-center justify-center gap-3" role="group" aria-label="Choose a travel season">
+          {seasons.map((s, index) => {
+            const id = s.season as SeasonId;
+            const Icon = Object.hasOwn(seasonIcons, id) ? seasonIcons[id] : Sun;
+            const isActive = season === s;
             return (
               <button
-                key={s.id}
+                key={index}
                 type="button"
-                onClick={() => setActive(s.id)}
+                aria-pressed={isActive}
+                onClick={() => setActive(id)}
                 className={cn(
-                  "inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold transition",
+                  "inline-flex min-h-11 items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold transition-colors",
                   isActive
-                    ? "bg-brand text-white shadow-md"
-                    : "bg-stone-900 text-white hover:bg-stone-800",
+                    ? "border-navy bg-navy text-white shadow-md"
+                    : "border-border bg-white text-brand-dark hover:border-brand hover:bg-brand-soft",
                 )}
               >
                 <Icon className="h-4 w-4" aria-hidden />
@@ -84,11 +80,11 @@ export default function SeasonWhenToGo() {
         </div>
 
         <div className="mt-10 grid gap-5 lg:grid-cols-[minmax(240px,300px)_1fr] lg:items-stretch">
-          <div className="flex flex-col justify-center rounded-2xl bg-stone-100/95 p-7 md:p-8">
-            <h3 className="text-2xl leading-snug text-foreground md:text-[1.65rem]">
-              {season.headline}
+          <div className="travel-banner flex flex-col justify-center p-6 md:p-8">
+            <h3 className="text-2xl leading-snug md:text-[1.65rem]">
+              {season.title}
             </h3>
-            <p className="mt-4 text-sm leading-relaxed text-muted md:text-[15px]">
+            <p className="mt-3 leading-relaxed text-slate-200">
               {season.description}
             </p>
           </div>
@@ -113,20 +109,20 @@ export default function SeasonWhenToGo() {
 
             <div
               ref={scrollerRef}
-              className="flex gap-4 overflow-x-auto scroll-smooth pb-2 md:px-12 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              className="flex gap-4 overflow-x-auto pb-2 motion-safe:scroll-smooth md:px-12 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             >
               {tours.map((tour) => (
                 <Link
                   key={tour.id}
                   href={`/packages/${tour.slug}`}
-                  className="group w-[240px] shrink-0 overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-border transition hover:-translate-y-0.5 hover:shadow-md sm:w-[260px]"
+                  className="group travel-panel w-60 shrink-0 overflow-hidden transition-shadow hover:shadow-md focus-visible:outline-brand sm:w-[260px]"
                 >
                   <div className="relative h-40 overflow-hidden">
                     <Image
                       src={tour.image}
-                      alt={tour.name}
+                      alt=""
                       fill
-                      className="object-cover transition duration-500 group-hover:scale-105"
+                      className="img-zoom object-cover"
                       sizes="260px"
                     />
                   </div>
@@ -135,7 +131,7 @@ export default function SeasonWhenToGo() {
                       {tour.name}
                     </h4>
                     <div className="mt-3 flex items-end justify-between gap-2 border-t border-border/70 pt-3 text-sm">
-                      <span className="text-muted">{tour.days} Days</span>
+                      <span className="inline-flex items-center gap-1.5 text-muted"><CalendarDays className="size-4 text-brand" aria-hidden="true" />{tour.days} Days</span>
                       <span className="font-semibold text-foreground">
                         {formatPrice(tour.startingPrice)}
                       </span>

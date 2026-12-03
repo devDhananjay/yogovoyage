@@ -1,5 +1,13 @@
 import {
   Award,
+  Camera,
+  CreditCard,
+  FileText,
+  MapPin,
+  Mountain,
+  Palmtree,
+  Route,
+  Shield,
   BadgeIndianRupee,
   Briefcase,
   Car,
@@ -12,10 +20,10 @@ import {
   Plane,
   Sparkles,
   Users,
-  type LucideIcon,
 } from "lucide-react";
 
-const iconMap: Record<string, LucideIcon> = {
+export const siteIcons = {
+  Camera, CreditCard, FileText, MapPin, Mountain, Palmtree, Route, Shield,
   Map,
   Globe,
   Heart,
@@ -38,6 +46,6 @@ export default function IconBadge({
   name: string;
   className?: string;
 }) {
-  const Icon = iconMap[name] || Sparkles;
-  return <Icon className={className} />;
+  const Icon = Object.hasOwn(siteIcons, name) ? siteIcons[name as keyof typeof siteIcons] : Sparkles;
+  return <Icon className={className} aria-hidden="true" />;
 }

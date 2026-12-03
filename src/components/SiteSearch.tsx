@@ -4,12 +4,12 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Search, X } from "lucide-react";
-import { destinations } from "@/data/destinations";
-import { packages } from "@/data/packages";
+import { useCatalog } from "./SiteSettingsProvider";
 import { formatPrice } from "@/data/company";
 import { cn } from "@/lib/utils";
 
 export default function SiteSearch() {
+  const { destinations, packages } = useCatalog();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
@@ -59,7 +59,7 @@ export default function SiteSearch() {
         )
         .slice(0, 6),
     };
-  }, [q]);
+  }, [q, destinations, packages]);
 
   const hasResults =
     results.destinations.length > 0 || results.packages.length > 0;

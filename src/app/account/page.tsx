@@ -1,39 +1,33 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Heart, MapPin, Plane, UserRound } from "lucide-react";
-import { getCurrentUser, getSession } from "@/lib/auth";
+import { ArrowRight, Bookmark, Heart, Plane, Shield, UserRound } from "lucide-react";
+import Button from "@/components/Button";
+import { getCurrentUser } from "@/lib/auth";
+import { getPublishedDestinations } from "@/lib/content";
 import { prisma } from "@/lib/db";
 import { formatPrice } from "@/data/company";
+import { todayISODate } from "@/lib/enquiry";
+import { getSiteSettings } from "@/lib/site-settings.server";
+import { completedTripStatus } from "@/lib/trip-feedback";
 import AccountClient from "./AccountClient";
+import AccountPhoto from "./AccountPhoto";
+import styles from "./account.module.css";
 
 export const dynamic = "force-dynamic";
 
 const accountTabs = ["profile", "favorites", "plans", "trips"] as const;
 type AccountTab = (typeof accountTabs)[number];
 
-export default async function AccountPage({
-  searchParams,
-}: {
+export default async function AccountPage({ searchParams }: {
   searchParams: Promise<{ tab?: string }>;
 }) {
-  const params = await searchParams;
-  const tabParam = params.tab;
-  const initialTab: AccountTab = accountTabs.includes(tabParam as AccountTab)
-    ? (tabParam as AccountTab)
-    : "profile";
-
-  const nextPath =
-    initialTab === "profile"
-      ? "/account"
-      : `/account?tab=${initialTab}`;
-
-  const session = await getSession();
-  if (!session) redirect(`/login?next=${encodeURIComponent(nextPath)}`);
-
+  const { tab } = await searchParams;
+  const activeTab = accountTabs.find((item) => item === tab) ?? "profile";
+  const nextPath = activeTab === "profile" ? "/account" : `/account?tab=${activeTab}`;
   const user = await getCurrentUser();
   if (!user) redirect(`/login?next=${encodeURIComponent(nextPath)}`);
 
-  const [favorites, plans, trips] = await Promise.all([
+  const [favorites, plans, trips, destinations, { home }] = await Promise.all([
     prisma.favorite.findMany({
       where: { userId: user.id },
       include: { package: true },
@@ -45,73 +39,90 @@ export default async function AccountPage({
     }),
     prisma.pastTrip.findMany({
       where: { userId: user.id },
-      orderBy: { createdAt: "desc" },
+      include: { package: { select: { slug: true, image: true, published: true } } },
+      orderBy: [{ travelDate: "desc" }, { createdAt: "desc" }],
     }),
+    getPublishedDestinations(),
+    getSiteSettings(),
   ]);
 
+  const normalize = (value: string) => value.trim().toLowerCase().replace(/[\s&-]+/g, "");
+  const photos = new Map(destinations.flatMap(({ name, slug, image }) =>
+    [[normalize(name), image], [normalize(slug), image]] as const,
+  ));
+  const destinationPhoto = (value: string) => photos.get(normalize(value)) ?? null;
+  const today = todayISODate();
+  const navigation: Array<{ tab: AccountTab; title: string; description: string; icon: typeof Heart; count?: number }> = [
+    { tab: "profile", title: "Profile", description: "Contact details", icon: UserRound },
+    { tab: "favorites", title: "Favourites", description: "Shortlisted holidays", icon: Heart, count: favorites.length },
+    { tab: "plans", title: "Saved plans", description: "Trips in the making", icon: Bookmark, count: plans.length },
+    { tab: "trips", title: "Trip history", description: "Past trips and reviews", icon: Plane, count: trips.length },
+  ];
+
   return (
-    <section className="section-pad bg-surface">
-      <div className="container-page space-y-8">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="text-sm font-semibold uppercase tracking-[0.18em] text-brand">
-              My account
-            </p>
-            <h1 className="mt-2 text-3xl text-foreground md:text-4xl">
-              Hi, {user.name}
-            </h1>
-            <p className="mt-2 text-muted">{user.email}</p>
+    <section className={styles.page}>
+      <div className={`container-page ${styles.workspace}`}>
+        <div className={styles.hero} data-compact={activeTab !== "profile"}>
+          <AccountPhoto source={home.hero.image} className={styles.heroPhoto} sizes="(max-width: 767px) 100vw, 1180px" priority />
+          <div className={styles.heroShade} />
+          <div className={styles.heroContent}>
+            <p className={styles.eyebrow}>My account</p>
+            <h1>Hi, {user.name}</h1>
+            <p>Keep your favourite holidays, travel plans and past trips together.</p>
+            <div className={styles.heroActions}>
+              <Button href="/packages" variant="accent">Explore tour packages <ArrowRight size={16} aria-hidden="true" /></Button>
+              {user.role === "SUPERADMIN" && (
+                <Link href="/admin" className={styles.adminLink}><Shield size={16} aria-hidden="true" />Open Superadmin</Link>
+              )}
+            </div>
           </div>
-          {user.role === "SUPERADMIN" ? (
-            <Link
-              href="/admin"
-              className="rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-dark"
-            >
-              Open Superadmin
-            </Link>
-          ) : null}
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {[
-            {
-              icon: UserRound,
-              label: "Profile",
-              value: user.phone || "Add phone",
-            },
-            { icon: Heart, label: "Favourites", value: String(favorites.length) },
-            { icon: MapPin, label: "Saved plans", value: String(plans.length) },
-            { icon: Plane, label: "Past trips", value: String(trips.length) },
-          ].map((item) => (
-            <div
-              key={item.label}
-              className="rounded-2xl border border-border bg-white p-5"
+        <nav className={styles.navigation} aria-label="Account sections">
+          {navigation.map(({ tab, title, description, icon: Icon, count }) => (
+            <Link
+              key={tab}
+              href={tab === "profile" ? "/account" : `/account?tab=${tab}`}
+              className={styles.navItem}
+              scroll={false}
+              aria-current={activeTab === tab ? "page" : undefined}
             >
-              <item.icon className="h-5 w-5 text-brand" />
-              <p className="mt-3 text-xs font-semibold uppercase tracking-wide text-muted">
-                {item.label}
-              </p>
-              <p className="mt-1 text-xl font-semibold text-foreground">
-                {item.value}
-              </p>
-            </div>
+              <div className={styles.navTop}>
+                <span className={styles.navIcon}><Icon size={19} aria-hidden="true" /></span>
+                {count !== undefined && <span className={styles.navCount} aria-label={`${count} items`}>{count}</span>}
+              </div>
+              <span className={styles.navTitle}>{title}</span>
+              <span className={styles.navDescription}>{description}</span>
+            </Link>
           ))}
-        </div>
+        </nav>
 
         <AccountClient
-          user={user}
-          favorites={favorites.map((f) => ({
-            id: f.id,
-            packageId: f.packageId,
-            name: f.package.name,
-            slug: f.package.slug,
-            destination: f.package.destinationName,
-            price: formatPrice(f.package.startingPrice),
-            image: f.package.image,
+          tab={activeTab}
+          user={{ name: user.name, email: user.email, phone: user.phone, joined: user.createdAt.toISOString().slice(0, 10), packageEmailOptIn: user.packageEmailOptIn }}
+          favorites={favorites.map(({ id, package: tour }) => ({
+            id,
+            packageId: tour.id,
+            name: tour.name,
+            slug: tour.slug,
+            destination: tour.destinationName,
+            image: tour.image,
+            duration: tour.duration,
+            price: formatPrice(tour.startingPrice),
+            rating: tour.rating,
+            reviewCount: tour.reviewCount,
+            published: tour.published,
           }))}
-          plans={plans}
-          trips={trips}
-          initialTab={initialTab}
+          plans={plans.map(({ id, title, destination, travelDate, travellers, budget, notes }) => ({
+            id, title, destination, travelDate, travellers, budget, notes,
+            image: destinationPhoto(destination),
+          }))}
+          trips={trips.map(({ id, title, destination, travelDate, status, rating, review, notes, package: tour }) => ({
+            id, title, destination, travelDate, status, rating, review, notes,
+            canReview: status === completedTripStatus && (!travelDate || travelDate <= today),
+            image: tour?.image || destinationPhoto(destination),
+            packageSlug: tour?.published ? tour.slug : null,
+          }))}
         />
       </div>
     </section>

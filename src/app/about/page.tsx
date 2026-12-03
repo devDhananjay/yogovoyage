@@ -1,33 +1,38 @@
+import { getSiteSettings } from "@/lib/site-settings.server";
 import type { Metadata } from "next";
 import Image from "next/image";
+import { ArrowUpRight, CalendarDays, Compass, Headset, Info } from "lucide-react";
 import Button from "@/components/Button";
 import PageHero from "@/components/PageHero";
 import SectionHeading from "@/components/SectionHeading";
-import { company } from "@/data/company";
-import { whyChooseUs } from "@/data/services";
 import IconBadge from "@/components/IconBadge";
 
-export const metadata: Metadata = {
-  title: "About Us",
-  description:
-    "Learn about Yogo Voyage — an Indian travel agency helping travellers explore destinations with curated packages and personalised planning.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { company, home } = await getSiteSettings();
+  const copy = home.editorial.about;
+  return { title: copy.seoTitle, description: copy.seoDescription.replaceAll("{brand}", company.name) };
+}
 
-export default function AboutPage() {
+export default async function AboutPage() {
+  const { home } = await getSiteSettings();
+  const copy = home.editorial.about;
   return (
     <>
       <PageHero
-        title="About Yogo Voyage"
-        description="We are a Delhi-based travel agency passionate about crafting meaningful journeys across India and the world."
-        image="https://images.unsplash.com/photo-1488646953014-85cb44e25828?w=1600&q=80"
-      />
+        icon={Info}
+        title={copy.heroTitle}
+        description={copy.heroDescription}
+        image={copy.heroImage}
+      >
+        <Button href={copy.linkExploreDestinations} variant="accent"><Compass size={17} aria-hidden="true" />{copy.buttonExploreDestinations}</Button>
+      </PageHero>
 
-      <section className="section-pad">
+      <section className="section-pad travel-surface">
         <div className="container-page grid items-center gap-10 lg:grid-cols-2">
-          <div className="relative h-[360px] overflow-hidden rounded-3xl md:h-[440px]">
+          <div className="relative h-[clamp(15rem,38vw,27.5rem)] overflow-hidden rounded-3xl bg-navy shadow-lg shadow-navy/12">
             <Image
-              src="https://images.unsplash.com/photo-1526772662000-3f88f10405ff?w=1200&q=80"
-              alt="Travel planning team collaborating"
+              src={copy.sectionImage}
+              alt=""
               fill
               className="object-cover"
               sizes="(max-width: 1024px) 100vw, 50vw"
@@ -35,28 +40,21 @@ export default function AboutPage() {
           </div>
           <div>
             <p className="mb-3 text-sm font-semibold uppercase tracking-[0.18em] text-brand">
-              Our Short Story
+              {copy.textOurShortStory}
             </p>
             <h2 className="text-3xl md:text-4xl">
-              Travel, thoughtfully planned
+              {copy.headingTravelThoughtfullyPlanned}
             </h2>
             <p className="mt-4 leading-relaxed text-muted">
-              Yogo Voyage began as a small Delhi desk with one promise —
-              holidays should feel personal, transparent and stress-free. What
-              started with a handful of domestic getaways grew into carefully
-              designed journeys across India and short-haul international
-              favourites.
+              {copy.textYogoVoyageBeganAsA}
             </p>
             <p className="mt-4 leading-relaxed text-muted">
-              Today our destination specialists combine local knowledge with
-              reliable logistics so you can focus on the moments that matter —
-              sunsets, road trips, celebrations and shared adventures. This is
-              our short story, and every trip we plan adds the next chapter.
+              {copy.textTodayOurDestinationSpecialistsCombine}
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <Button href="/packages">Browse Packages</Button>
-              <Button href="/contact" variant="outline">
-                Speak to an Expert
+              <Button href={copy.linkBrowsePackages}>{copy.buttonBrowsePackages}<ArrowUpRight size={16} aria-hidden="true" /></Button>
+              <Button href={copy.linkSpeakToAnExpert} variant="outline">
+                <Headset size={17} aria-hidden="true" />{copy.buttonSpeakToAnExpert}
               </Button>
             </div>
           </div>
@@ -66,31 +64,18 @@ export default function AboutPage() {
       <section className="section-pad bg-surface">
         <div className="container-page">
           <SectionHeading
-            title="What Drives Us"
-            description="Quality stays, honest advice and journeys that feel uniquely yours."
+            title={copy.sectionWhatDrivesUsTitle}
+            description={copy.sectionWhatDrivesUsDescription}
           />
           <div className="grid gap-5 md:grid-cols-3">
-            {[
-              {
-                title: "Our Mission",
-                text: "To make premium travel accessible through transparent pricing and personalised planning.",
-              },
-              {
-                title: "Our Vision",
-                text: "To be India’s most trusted companion for domestic and international holidays.",
-              },
-              {
-                title: "Our Promise",
-                text: "Clear communication, dependable partners and support whenever you need us.",
-              },
-            ].map((item) => (
+            {home.lists.aboutValues.filter(({ title }) => title).map((item, index) => (
               <article
-                key={item.title}
-                className="rounded-2xl border border-border bg-white p-6"
+                key={index}
+                className="travel-panel p-6"
               >
                 <h3 className="text-xl">{item.title}</h3>
-                <p className="mt-3 text-sm leading-relaxed text-muted">
-                  {item.text}
+                <p className="mt-3 leading-relaxed text-muted">
+                  {item.description}
                 </p>
               </article>
             ))}
@@ -100,14 +85,14 @@ export default function AboutPage() {
 
       <section className="section-pad">
         <div className="container-page">
-          <SectionHeading title="Why Travellers Trust Us" />
+          <SectionHeading title={copy.sectionWhyTravellersTrustUsTitle} />
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-5">
-            {whyChooseUs.map((item) => (
+            {home.whyChooseUs.items.map((item) => (
               <article
                 key={item.title}
-                className="rounded-2xl border border-border bg-surface p-5"
+                className="travel-panel p-5"
               >
-                <div className="mb-3 text-brand">
+                <div className="travel-icon mb-3">
                   <IconBadge name={item.icon} />
                 </div>
                 <h3 className="text-lg">{item.title}</h3>
@@ -115,13 +100,12 @@ export default function AboutPage() {
               </article>
             ))}
           </div>
-          <div className="mt-10 rounded-2xl border border-border bg-brand-soft p-6 text-center md:p-8">
-            <p className="text-lg text-foreground">
-              Based in {company.address.split(",")[2] || "New Delhi"} · Serving
-              travellers across India
+          <div className="travel-banner mt-10 p-6 text-center md:p-8">
+            <p className="text-lg text-slate-100">
+              {copy.bannerLine}
             </p>
-            <Button href="/contact" className="mt-5">
-              Start Planning Today
+            <Button href={copy.linkStartPlanningToday} className="mt-5" variant="accent">
+              <CalendarDays size={17} aria-hidden="true" />{copy.buttonStartPlanningToday}
             </Button>
           </div>
         </div>

@@ -22,7 +22,7 @@ export default function Reveal({
 
   useEffect(() => {
     const node = ref.current;
-    if (!node) return;
+    if (!node || node.getBoundingClientRect().top < window.innerHeight) return;
 
     const observer = new IntersectionObserver(
       ([entry]) => {
@@ -31,7 +31,7 @@ export default function Reveal({
           observer.disconnect();
         }
       },
-      { threshold: 0.14, rootMargin: "0px 0px -8% 0px" },
+      { threshold: 0.1 },
     );
 
     observer.observe(node);
@@ -41,12 +41,8 @@ export default function Reveal({
   return (
     <Tag
       ref={ref as never}
-      style={{ transitionDelay: `${delay}ms` }}
-      className={cn(
-        "reveal-base",
-        visible && "reveal-visible",
-        className,
-      )}
+      style={visible ? { animationDelay: `${delay}ms` } : undefined}
+      className={cn(visible && "reveal-visible", className)}
     >
       {children}
     </Tag>

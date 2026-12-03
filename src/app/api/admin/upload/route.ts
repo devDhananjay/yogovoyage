@@ -3,18 +3,11 @@ import { mkdir, writeFile } from "fs/promises";
 import path from "path";
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
-import { getUploadDir } from "@/lib/uploads";
+import { getUploadDir, uploadExtensions } from "@/lib/uploads";
 
 export const runtime = "nodejs";
 
 const MAX_BYTES = 5 * 1024 * 1024;
-
-const ALLOWED: Record<string, string> = {
-  "image/jpeg": "jpg",
-  "image/png": "png",
-  "image/webp": "webp",
-  "image/gif": "gif",
-};
 
 export async function POST(req: Request) {
   const session = await getSession();
@@ -37,7 +30,9 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "No file selected" }, { status: 400 });
   }
 
-  const ext = ALLOWED[file.type];
+  const ext = Object.hasOwn(uploadExtensions, file.type)
+    ? uploadExtensions[file.type as keyof typeof uploadExtensions]
+    : undefined;
   if (!ext) {
     return NextResponse.json(
       { error: "Only JPG, PNG, WEBP, or GIF allowed" },
@@ -56,12 +51,20 @@ export async function POST(req: Request) {
     );
   }
 
-  const dir = getUploadDir();
-  await mkdir(dir, { recursive: true });
+  try {
+    const dir = getUploadDir();
+    const name = `${Date.now()}-${randomBytes(6).toString("hex")}.${ext}`;
+    const buffer = Buffer.from(await file.arrayBuffer());
 
-  const name = `${Date.now()}-${randomBytes(6).toString("hex")}.${ext}`;
-  const buffer = Buffer.from(await file.arrayBuffer());
-  await writeFile(path.join(dir, name), buffer);
+    await mkdir(dir, { recursive: true });
+    await writeFile(path.join(dir, name), buffer, { flag: "wx" });
 
-  return NextResponse.json({ url: `/uploads/${name}` });
+    return NextResponse.json({ url: `/uploads/${name}` });
+  } catch (error) {
+    console.error("Image upload could not be stored", error);
+    return NextResponse.json(
+      { error: "The image could not be saved. Please try again." },
+      { status: 500 },
+    );
+  }
 }

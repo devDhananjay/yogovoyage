@@ -2,26 +2,43 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Check, Clock, MapPin, Pencil, X } from "lucide-react";
-import Button from "@/components/Button";
+import { Suspense } from "react";
+import {
+  ArrowRight,
+  BedDouble,
+  BusFront,
+  CalendarDays,
+  Check,
+  ChevronDown,
+  CircleHelp,
+  ClipboardCheck,
+  Info,
+  MapPin,
+  MessageSquare,
+  Pencil,
+  Star,
+  X,
+} from "lucide-react";
 import ContactForm from "@/components/ContactForm";
 import EnquiryGateBanner from "@/components/EnquiryGateBanner";
 import PackageEnquireActions from "@/components/PackageEnquireActions";
-import { formatPrice, whatsappLink } from "@/data/company";
-import { getDiscountPercent, getPackageBySlug, packages } from "@/data/packages";
-import { Suspense } from "react";
+import { formatPrice } from "@/data/company";
+import { getDiscountPercent } from "@/data/packages";
+import { getPackageBySlugDb, getPublishedPackages } from "@/lib/content";
+import { fillEditorial } from "@/lib/site-editorial";
+import { defaultTravelChecklist } from "@/lib/package-details";
+import { buildWhatsappLink } from "@/lib/site-settings";
+import { getSiteSettings } from "@/lib/site-settings.server";
+import PackageGallery from "./PackageGallery";
+import styles from "./package-detail.module.css";
 
 type Props = {
   params: Promise<{ slug: string }>;
 };
 
-export function generateStaticParams() {
-  return packages.map((p) => ({ slug: p.slug }));
-}
-
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
-  const tour = getPackageBySlug(slug);
+  const tour = await getPackageBySlugDb(slug);
   if (!tour) return { title: "Package Not Found" };
   return {
     title: tour.name,
@@ -29,255 +46,357 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
+function hotelEnquiryHref(href: string, slug: string, hotel: string) {
+  if (href.startsWith("#")) {
+    return `/packages/${slug}?${new URLSearchParams({ hotel })}${href}`;
+  }
+  if (href === "/contact" || href.startsWith("/contact#") || href.startsWith("/contact?")) {
+    const link = new URL(href, "https://yogovoyage.invalid");
+    link.searchParams.set("package", slug);
+    link.searchParams.set("hotel", hotel);
+    return link.pathname + link.search + (link.hash || "#enquiry");
+  }
+  return href;
+}
+
 export default async function PackageDetailsPage({ params }: Props) {
   const { slug } = await params;
-  const tour = getPackageBySlug(slug);
+  const [tour, packages, { company, home }] = await Promise.all([
+    getPackageBySlugDb(slug), getPublishedPackages(), getSiteSettings(),
+  ]);
   if (!tour) notFound();
+  const copy = {
+    ...home.editorial.packageDetail,
+    ...Object.fromEntries(Object.entries(tour.detailContent?.copy ?? {}).filter(([, value]) => value)),
+  };
+  const bookingSteps = home.lists.bookingSteps.filter(({ title }) => title);
+  const images = [...new Set([tour.image, ...tour.gallery].filter(Boolean))];
+  const discount = getDiscountPercent(tour);
+  const startingPrice = formatPrice(tour.startingPrice);
+  const whatsappHref = buildWhatsappLink(
+    company.whatsapp,
+    `Hi! I want to enquire about the ${tour.name} package.`,
+    company.name,
+  );
+  const matchingRelated = packages.filter((item) => item.slug !== tour.slug && item.destinationSlug === tour.destinationSlug);
+  const destinationHref = `/packages?category=${tour.category}&destination=${tour.destinationSlug}`;
+  const editItineraryHref = `/contact?package=${tour.slug}&intent=edit-itinerary`;
+  const coverage = [
+    { title: copy.includedTitle, items: tour.inclusions, Icon: Check, tone: styles.included },
+    { title: copy.excludedTitle, items: tour.exclusions, Icon: X, tone: styles.excluded },
+  ];
+  const hotelCards = tour.hotelOptions?.length
+    ? tour.hotelOptions.map((hotel) => ({ ...hotel, image: hotel.image || images[0] }))
+    : tour.hotels.map((name, index) => ({
+        name, image: images[index % images.length], category: "", description: "",
+      }));
+  const travelChecklist = tour.detailContent?.checklist ?? defaultTravelChecklist(home.lists.tripChecklist, tour.category);
+  const relatedTours = matchingRelated
+    .concat(packages.filter((item) => item.slug !== tour.slug && item.category === tour.category))
+    .filter((item, index, list) => list.findIndex((candidate) => candidate.slug === item.slug) === index)
+    .slice(0, 4);
+  const sections = [
+    { id: "overview", label: "Overview", Icon: Info },
+    { id: "itinerary", label: "Itinerary", Icon: CalendarDays },
+    { id: "inclusions", label: "Inclusions", Icon: ClipboardCheck },
+    { id: "stays-transfers", label: "Stays & Transfers", Icon: BedDouble },
+    { id: "faqs", label: "FAQs", Icon: CircleHelp },
+    { id: "enquiry", label: "Price & Enquiry", Icon: MessageSquare },
+  ];
 
   return (
-    <>
-      <section className="relative isolate overflow-hidden">
-        <div className="absolute inset-0">
-          <Image
-            src={tour.image}
-            alt={tour.name}
-            fill
-            priority
-            className="object-cover"
-            sizes="100vw"
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-stone-950 via-stone-950/55 to-stone-950/25" />
-        </div>
-        <div className="container-page relative py-24 md:py-32">
-          <p className="mb-3 text-sm font-semibold uppercase tracking-[0.18em] text-accent">
-            Package Details
-          </p>
-          <h1 className="max-w-3xl text-4xl text-white md:text-5xl">
-            {tour.name}
-          </h1>
-          <div className="mt-4 flex flex-wrap gap-4 text-stone-200">
-            <span className="inline-flex items-center gap-1.5">
-              <MapPin className="h-4 w-4" />
-              {tour.destination}
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <Clock className="h-4 w-4" />
-              {tour.duration}
-            </span>
-            <span className="font-semibold text-white">
-              From {formatPrice(tour.startingPrice)} / person
-            </span>
-            {tour.originalPrice ? (
-              <span className="text-stone-300 line-through">
-                {formatPrice(tour.originalPrice)}
+    <div className={styles.page}>
+      <header className={styles.masthead}>
+        <div className="container-page">
+          <nav aria-label="Breadcrumb" className={styles.breadcrumb}>
+            <ol>
+              <li><Link href={copy.linkPackages}>{copy.buttonPackages}</Link></li>
+              <li><Link href={destinationHref}>{tour.destination}</Link></li>
+              <li aria-current="page">{tour.name}</li>
+            </ol>
+          </nav>
+          <div className={styles.mastheadInner}>
+            <div>
+              <h1 className={styles.title}>{tour.name}</h1>
+              <ul className={styles.metadata}>
+                <li><MapPin size={17} aria-hidden="true" /> {tour.destination}</li>
+                <li><CalendarDays size={17} aria-hidden="true" /> {tour.duration}</li>
+                {tour.reviewCount > 0 && (
+                  <li>
+                    <Star size={17} aria-hidden="true" />
+                    {tour.rating.toFixed(1)}/5 · {tour.reviewCount} reviews
+                  </li>
+                )}
+              </ul>
+            </div>
+            <a href="#enquiry" className={styles.quoteJump}>
+              <span>
+                <small>From {startingPrice} per person</small>
+                {copy.labelViewPriceEnquiry}
               </span>
-            ) : null}
+            </a>
           </div>
-          <PackageEnquireActions
-            packageName={tour.name}
-            whatsappHref={whatsappLink(
-              `Hi! I want to enquire about the ${tour.name} package.`,
-            )}
-          />
         </div>
-      </section>
+      </header>
 
-      <section className="section-pad">
-        <div className="container-page grid gap-10 lg:grid-cols-[1.4fr_0.8fr]">
-          <div className="space-y-10">
-            <div className="grid gap-3 sm:grid-cols-3">
-              {tour.gallery.map((img, i) => (
-                <div
-                  key={img}
-                  className={`relative overflow-hidden rounded-2xl ${i === 0 ? "sm:col-span-2 sm:row-span-2 min-h-[260px]" : "min-h-[140px]"}`}
-                >
-                  <Image
-                    src={img}
-                    alt={`${tour.name} gallery ${i + 1}`}
-                    fill
-                    className="object-cover"
-                    sizes="(max-width: 768px) 100vw, 40vw"
-                  />
+      <div className={`container-page ${styles.layout}`}>
+        <div className={styles.content}>
+          {images.length > 0 && <PackageGallery images={images} destination={tour.destination} />}
+
+          <nav aria-label="Package sections" className={styles.sectionNav}>
+            {sections.map(({ id, label, Icon }) => (
+              <a key={id} href={`#${id}`}><Icon size={15} aria-hidden="true" />{label}</a>
+            ))}
+          </nav>
+
+          <section id="overview" className={styles.panel}>
+            <h2>{copy.headingAboutTheTrip}</h2>
+            <p>{tour.overview}</p>
+            {tour.highlights.length > 0 && (
+              <ul className={styles.highlights}>
+                {tour.highlights.map((item) => (
+                  <li key={item}><Check size={17} aria-hidden="true" /> {item}</li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section id="itinerary" className={styles.panel}>
+            <div className={styles.sectionHeader}>
+              <h2>{copy.headingDayByDayItinerary}</h2>
+              <Link href={editItineraryHref} className={styles.inlineLink}>
+                <Pencil size={15} aria-hidden="true" /> {" "}{copy.buttonRequestChanges}
+              </Link>
+            </div>
+            <p>{copy.textYourFinalItineraryWillBe}</p>
+            <ol className={styles.itinerary}>
+              {tour.itinerary.map((day, index) => (
+                <li key={day.day}>
+                  <details className={styles.day} open={index === 0}>
+                    <summary>
+                      <span className={styles.dayNumber}>Day {String(day.day).padStart(2, "0")}</span>
+                      <span>{day.title}</span>
+                      <ChevronDown size={18} className={styles.chevron} aria-hidden="true" />
+                    </summary>
+                    <div className={styles.dayBody}>
+                      <div className={styles.dayMedia}>
+                        <Image
+                          src={day.image || images[index % images.length]}
+                          alt={`${tour.destination} experience for day ${day.day}`}
+                          fill
+                          sizes="(max-width: 767px) 100vw, 180px"
+                          className={styles.dayImage}
+                        />
+                      </div>
+                      <p>{day.description}</p>
+                      <Link href={`${editItineraryHref}&day=${day.day}`} className={styles.inlineLink}>
+                        <Pencil size={14} aria-hidden="true" /> {" "}{copy.buttonEditDay}
+                      </Link>
+                    </div>
+                  </details>
+                </li>
+              ))}
+            </ol>
+          </section>
+
+          <section id="inclusions" aria-labelledby="coverage-title" className={styles.panel}>
+            <div className={styles.coverageHeader}>
+              <h2 id="coverage-title">{copy.headingPackageInclusionsExclusions}</h2>
+              <p>{copy.textFinalDetailsWillBeConfirmed}</p>
+            </div>
+            <div className={styles.coverage}>
+              {coverage.map(({ title, items, Icon, tone }) => (
+                <div key={tone} className={`${styles.coverageCard} ${tone}`}>
+                  <h3 className={styles.coverageTitle}>
+                    <span className={styles.coverageBadge}>
+                      <Icon size={19} strokeWidth={2.5} aria-hidden="true" />
+                    </span>
+                    {title}
+                  </h3>
+                  <ul className={styles.coverageList} role="list">
+                    {items.map((item) => (
+                      <li key={item}>
+                        <span className={styles.coverageMark}>
+                          <Icon size={13} strokeWidth={2.5} aria-hidden="true" />
+                        </span>
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
               ))}
             </div>
-
-            <section>
-              <h2 className="text-2xl md:text-3xl">Overview</h2>
-              <p className="mt-3 leading-relaxed text-muted">{tour.overview}</p>
-              <ul className="mt-5 grid gap-2 sm:grid-cols-2">
-                {tour.highlights.map((item) => (
-                  <li
-                    key={item}
-                    className="rounded-xl border border-border bg-surface px-4 py-3 text-sm"
-                  >
-                    {item}
-                  </li>
-                ))}
-              </ul>
-            </section>
-
-            <section>
-              <div className="flex flex-wrap items-end justify-between gap-3">
-                <h2 className="text-2xl md:text-3xl">Day-by-Day Itinerary</h2>
-                <Link
-                  href={`/contact?package=${tour.slug}&intent=edit-itinerary`}
-                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand hover:underline"
-                >
-                  <Pencil className="h-3.5 w-3.5" />
-                  Request itinerary changes
-                </Link>
-              </div>
-              <div className="mt-5 space-y-4">
-                {tour.itinerary.map((day) => (
-                  <article
-                    key={day.day}
-                    className="rounded-2xl border border-border bg-white p-5"
-                  >
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div>
-                        <p className="text-sm font-semibold uppercase tracking-wide text-brand">
-                          Day {day.day}
-                        </p>
-                        <h3 className="mt-1 text-xl">{day.title}</h3>
-                      </div>
-                      <Link
-                        href={`/contact?package=${tour.slug}&intent=edit-itinerary&day=${day.day}`}
-                        className="inline-flex items-center gap-1 rounded-full border border-border px-3 py-1 text-xs font-medium text-muted hover:border-brand hover:text-brand"
-                      >
-                        <Pencil className="h-3 w-3" />
-                        Edit day
-                      </Link>
-                    </div>
-                    <p className="mt-2 text-sm leading-relaxed text-muted">
-                      {day.description}
-                    </p>
-                  </article>
-                ))}
-              </div>
-            </section>
-
-            <div className="grid gap-6 md:grid-cols-2">
-              <section className="rounded-2xl border border-border bg-surface p-5">
-                <h2 className="inline-flex items-center gap-2 text-xl">
-                  <Check className="h-5 w-5 text-success" />
-                  Included
-                </h2>
-                <ul className="mt-3 space-y-2 text-sm text-muted">
-                  {tour.inclusions.map((item) => (
-                    <li key={item} className="flex gap-2">
-                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-success" />
-                      <span>{item}</span>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-              <section className="rounded-2xl border border-border bg-surface p-5">
-                <h2 className="inline-flex items-center gap-2 text-xl">
-                  <X className="h-5 w-5 text-red-500" />
-                  Excluded
-                </h2>
-                <ul className="mt-3 space-y-2 text-sm text-muted">
-                  {tour.exclusions.map((item) => (
-                    <li key={item} className="flex gap-2">
-                      <X className="mt-0.5 h-4 w-4 shrink-0 text-red-500" />
-                      <span>{item}</span>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            </div>
-
-            <div className="grid gap-6 md:grid-cols-2">
-              <section>
-                <h2 className="text-xl">Hotels</h2>
-                <ul className="mt-3 space-y-2 text-sm text-muted">
-                  {tour.hotels.map((item) => (
-                    <li key={item}>• {item}</li>
-                  ))}
-                </ul>
-              </section>
-              <section>
-                <h2 className="text-xl">Transportation</h2>
-                <ul className="mt-3 space-y-2 text-sm text-muted">
-                  {tour.transportation.map((item) => (
-                    <li key={item}>• {item}</li>
-                  ))}
-                </ul>
-              </section>
-            </div>
-
-            <section>
-              <h2 className="text-2xl">Important Information</h2>
-              <ul className="mt-3 space-y-2 text-sm text-muted">
-                {tour.importantInfo.map((item) => (
-                  <li key={item}>• {item}</li>
-                ))}
-              </ul>
-            </section>
-
-            <section>
-              <h2 className="text-2xl">FAQ</h2>
-              <div className="mt-4 space-y-3">
-                {tour.faqs.map((faq) => (
-                  <details
-                    key={faq.question}
-                    className="rounded-2xl border border-border bg-white p-4"
-                  >
-                    <summary className="cursor-pointer font-semibold text-foreground">
-                      {faq.question}
-                    </summary>
-                    <p className="mt-2 text-sm leading-relaxed text-muted">
-                      {faq.answer}
-                    </p>
-                  </details>
-                ))}
-              </div>
-            </section>
-          </div>
-
-          <aside className="lg:sticky lg:top-24 lg:self-start" id="enquiry">
-            <div className="mb-4 rounded-2xl border border-border bg-brand-soft p-5">
-              <p className="text-sm text-muted">Starting price</p>
-              <div className="flex flex-wrap items-baseline gap-2">
-                <p className="text-3xl font-semibold text-brand">
-                  {formatPrice(tour.startingPrice)}
-                </p>
-                {tour.originalPrice ? (
-                  <p className="text-base text-muted line-through">
-                    {formatPrice(tour.originalPrice)}
-                  </p>
-                ) : null}
-              </div>
-              <p className="text-sm text-muted">per person · {tour.duration}</p>
-              {getDiscountPercent(tour) ? (
-                <p className="mt-2 text-sm font-semibold text-success">
-                  Save {getDiscountPercent(tour)}% on this package
-                </p>
-              ) : null}
-              <div className="mt-4">
-                <PackageEnquireActions
-                  compact
-                  packageName={tour.name}
-                  whatsappHref={whatsappLink(
-                    `Hi! I want to enquire about the ${tour.name} package.`,
-                  )}
-                />
-              </div>
-            </div>
-            <EnquiryGateBanner packageSlug={tour.slug} />
-            <div id="enquiry-form" className="mt-4">
-              <Suspense
-                fallback={
-                  <div className="p-6 text-sm text-muted">Loading form...</div>
-                }
-              >
-                <ContactForm packageName={tour.name} />
-              </Suspense>
-            </div>
-          </aside>
+          </section>
         </div>
-      </section>
-    </>
+
+        <aside id="enquiry" className={styles.sidebar} aria-label="Package price and enquiry">
+          <div className={styles.pricePanel}>
+            <h2>{copy.headingPlanThisTrip}</h2>
+            <p className={styles.priceLabel}>{copy.textStartingPricePerPerson}</p>
+            <div className={styles.priceRow}>
+              <strong>{startingPrice}</strong>
+              {tour.originalPrice && tour.originalPrice > tour.startingPrice ? (
+                <del>{formatPrice(tour.originalPrice)}</del>
+              ) : null}
+              {discount ? <span className={styles.saving}>Save {discount}%</span> : null}
+            </div>
+            <p className={styles.priceNote}><CircleHelp size={16} aria-hidden="true" /> {" "}{copy.textFinalPriceDependsOnYour}</p>
+            <PackageEnquireActions formHref={`/packages/${tour.slug}#enquiry-form`} whatsappHref={whatsappHref} />
+          </div>
+          <EnquiryGateBanner packageSlug={tour.slug} />
+          <div id="enquiry-form" className={styles.enquiryForm}>
+            <Suspense fallback={<div className="p-6 text-sm text-muted">{copy.labelLoadingForm}</div>}>
+              <ContactForm packageName={tour.name} />
+            </Suspense>
+          </div>
+        </aside>
+      </div>
+
+      <div className={`container-page ${styles.lower}`}>
+        <div className={styles.tripPlanning}>
+          <section id="stays-transfers" className={styles.panel}>
+            <h2>{copy.headingHotelsTransportation}</h2>
+            <div className={styles.stayGrid}>
+              <div>
+                <span className={styles.infoIcon}><BedDouble size={20} aria-hidden="true" /></span>
+                <div>
+                  <h3>{copy.headingHotels}</h3>
+                  <ul>{tour.hotels.map((item) => <li key={item}>{item}</li>)}</ul>
+                </div>
+              </div>
+              <div>
+                <span className={styles.infoIcon}><BusFront size={20} aria-hidden="true" /></span>
+                <div>
+                  <h3>{copy.headingTransportation}</h3>
+                  <ul>{tour.transportation.map((item) => <li key={item}>{item}</li>)}</ul>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section className={`${styles.panel} ${styles.travelPanel}`}>
+            <div className={styles.infoHeading}>
+              <span className={styles.infoIcon}><ClipboardCheck size={20} aria-hidden="true" /></span>
+              <h2>{copy.headingBeforeYouTravel}</h2>
+            </div>
+            <p className={styles.travelIntro}>{copy.textCheckTheDetailsInYour}</p>
+            {travelChecklist.length > 0 && <div className={styles.travelChecklist}>
+              {travelChecklist.map((item) => (
+                <div key={item.title} className={styles.travelChecklistItem}>
+                  <Check size={16} aria-hidden="true" />
+                  <div>
+                    <h3>{item.title}</h3>
+                    {item.description && <p>{item.description}</p>}
+                  </div>
+                </div>
+              ))}
+            </div>}
+            {tour.importantInfo.length > 0 ? (
+              <ul className={styles.travelNotes}>
+                {tour.importantInfo.map((item) => (
+                  <li key={item}><Check size={17} aria-hidden="true" /><span>{item}</span></li>
+                ))}
+              </ul>
+            ) : null}
+            <Link href={copy.linkCancellationTerms} className={styles.inlineLink}>
+              {copy.buttonCancellationTerms}{" "} <ArrowRight size={15} aria-hidden="true" />
+            </Link>
+          </section>
+        </div>
+
+        <div className={styles.bookingHelp}>
+          <section id="faqs" className={styles.panel}>
+            <h2>{copy.headingFrequentlyAskedQuestions}</h2>
+            <div className={styles.faqs}>
+              {tour.faqs.map((faq) => (
+                <details key={faq.question}>
+                  <summary>{faq.question}<span className={styles.faqIndicator} aria-hidden="true" /></summary>
+                  <p>{faq.answer}</p>
+                </details>
+              ))}
+            </div>
+          </section>
+
+          <section className={`${styles.panel} ${styles.bookingPanel}`}>
+            <h2>{copy.headingHowBookingWorks}</h2>
+            <ol className={styles.steps}>
+              {bookingSteps.map(({ title, description }, index) => (
+                <li key={title}>
+                  <span className={styles.stepNumber} aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
+                  <div><h3>{title}</h3><p>{description}</p></div>
+                </li>
+              ))}
+            </ol>
+          </section>
+        </div>
+
+        {hotelCards.length > 0 && <section className={styles.hotelSection} aria-labelledby="hotel-options-title">
+          <div className={styles.sectionHeader}>
+            <div>
+              <p className={styles.sectionEyebrow}>{copy.textStayYourWay}</p>
+              <h2 id="hotel-options-title">{fillEditorial(copy.hotelsTitle, { destination: tour.destination })}</h2>
+            </div>
+            <p className={styles.sectionHint}>{copy.textFinalHotelConfirmationDependsOn}</p>
+          </div>
+          <div className={styles.hotelGrid}>
+            {hotelCards.map((hotel) => (
+              <article key={hotel.name} className={styles.hotelCard}>
+                <div className={styles.hotelImage}>
+                  <Image src={hotel.image} alt={hotel.name} fill sizes="(max-width: 767px) 100vw, 33vw" />
+                </div>
+                <div className={styles.hotelBody}>
+                  {hotel.category && <span className={styles.hotelCategory}><Star size={13} aria-hidden="true" />{hotel.category}</span>}
+                  <h3>{hotel.name}</h3>
+                  <p>{hotel.description || copy.textAvailableOnRequestForYour}</p>
+                  <Link href={hotelEnquiryHref(copy.linkRequestThisHotel, tour.slug, hotel.name)} className={styles.hotelAction}>
+                    <MessageSquare size={15} aria-hidden="true" />{copy.buttonRequestThisHotel}
+                  </Link>
+                </div>
+              </article>
+            ))}
+          </div>
+          <p className={styles.hotelNote}>{copy.textHotelImagesAreIllustrativeYour}</p>
+        </section>}
+
+        <section className={styles.closingPanel} aria-labelledby="plan-your-holiday">
+          <div>
+            <p className={styles.closingEyebrow}>{copy.textAHolidayShapedAroundYou}</p>
+            <h2 id="plan-your-holiday">{fillEditorial(copy.quoteTitle, { destination: tour.destination })}</h2>
+            <p>{copy.textAdjustYourDatesHotelCategory}</p>
+          </div>
+          <a href={copy.linkCustomiseMyTrip} className={styles.closingAction}>
+            {copy.buttonCustomiseMyTrip}{" "} <ArrowRight size={18} aria-hidden="true" />
+          </a>
+        </section>
+
+        {relatedTours.length > 0 ? (
+          <section className={styles.relatedSection} aria-labelledby="related-trips-title">
+            <div className={styles.sectionHeader}>
+              <div>
+                <p className={styles.sectionEyebrow}>{copy.textMoreWaysToTravel}</p>
+                <h2 id="related-trips-title">{relatedTours.every((item) => item.destinationSlug === tour.destinationSlug)
+                  ? fillEditorial(copy.relatedTitle, { destination: tour.destination })
+                  : copy.relatedFallbackTitle}</h2>
+              </div>
+              <Link href={matchingRelated.length ? destinationHref : `/packages?category=${tour.category}`} className={styles.inlineLink}>{copy.buttonViewAllOptions}{" "} <ArrowRight size={15} aria-hidden="true" /></Link>
+            </div>
+            <div className={styles.relatedGrid}>
+              {relatedTours.map((item) => (
+                <Link key={item.slug} href={`/packages/${item.slug}`} className={styles.relatedCard}>
+                  <div className={styles.relatedImage}>
+                    <Image src={item.image} alt="" fill sizes="(max-width: 767px) 100vw, 25vw" />
+                  </div>
+                  <div className={styles.relatedBody}>
+                    <span><CalendarDays size={14} aria-hidden="true" />{item.duration}</span>
+                    <h3>{item.name}</h3>
+                    <strong>{copy.labelViewHolidayOptions}{" "} <ArrowRight size={15} aria-hidden="true" /></strong>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </section>
+        ) : null}
+      </div>
+    </div>
   );
 }

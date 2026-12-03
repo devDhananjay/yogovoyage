@@ -1,81 +1,51 @@
+import { getSiteSettings } from "@/lib/site-settings.server";
 import type { Metadata } from "next";
-import { CheckCircle2, FileText, Globe2, Shield } from "lucide-react";
+import { CheckCircle2, FileCheck2, Globe, MessageSquare } from "lucide-react";
+import IconBadge from "@/components/IconBadge";
 import Button from "@/components/Button";
 import PageHero from "@/components/PageHero";
 import SectionHeading from "@/components/SectionHeading";
 
-export const metadata: Metadata = {
-  title: "Visa Assistance",
-  description:
-    "Get tourist visa guidance for Dubai, Bali, Thailand, Singapore, Maldives and more with Yogo Voyage.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { company, home } = await getSiteSettings();
+  const copy = home.editorial.visa;
+  return { title: copy.seoTitle, description: copy.seoDescription.replaceAll("{brand}", company.name) };
+}
 
-const supported = [
-  "Dubai / UAE",
-  "Bali / Indonesia",
-  "Thailand",
-  "Singapore",
-  "Maldives",
-  "Schengen (guidance)",
-];
-
-const checklist = [
-  "Valid passport with adequate blank pages",
-  "Recent passport-size photographs",
-  "Confirmed flight & hotel bookings (as required)",
-  "Bank statements / financial proof where needed",
-  "Cover letter and travel itinerary",
-  "Additional documents by destination (we guide you)",
-];
-
-const steps = [
-  {
-    icon: Globe2,
-    title: "Share your trip",
-    text: "Tell us destination, travel dates and passport details.",
-  },
-  {
-    icon: FileText,
-    title: "Document checklist",
-    text: "We share a clear list tailored to your destination and visa type.",
-  },
-  {
-    icon: Shield,
-    title: "Application support",
-    text: "Form filling guidance, appointment tips and status follow-ups.",
-  },
-];
-
-export default function VisaPage() {
+export default async function VisaPage() {
+  const { home } = await getSiteSettings();
+  const copy = home.editorial.visa;
   return (
     <>
       <PageHero
-        title="Visa Assistance"
-        description="Clear guidance for tourist visas — so your international holiday starts with confidence, not paperwork stress."
-        image="https://images.unsplash.com/photo-1436491865332-7a61a109cc05?w=1600&q=80"
-      />
+        icon={FileCheck2}
+        title={copy.heroTitle}
+        description={copy.heroDescription}
+        image={copy.heroImage}
+      >
+        <Button href={copy.linkRequestVisaAssistance} variant="accent"><MessageSquare size={17} aria-hidden="true" />{copy.buttonRequestVisaAssistance}</Button>
+      </PageHero>
 
-      <section className="section-pad">
+      <section className="section-pad travel-surface">
         <div className="container-page">
           <SectionHeading
-            eyebrow="How it works"
-            title="Simple visa support with your holiday"
-            description="We help travellers complete tourist visa requirements for popular short-haul destinations, alongside package planning."
+            eyebrow={copy.sectionSimpleVisaSupportWithEyebrow}
+            title={copy.sectionSimpleVisaSupportWithTitle}
+            description={copy.sectionSimpleVisaSupportWithDescription}
           />
           <div className="grid gap-5 md:grid-cols-3">
-            {steps.map((step) => {
-              const Icon = step.icon;
+            {home.lists.visaSteps.filter(({ title }) => title).map((step, index) => {
               return (
                 <article
-                  key={step.title}
-                  className="rounded-2xl border border-border bg-white p-6"
+                  key={index}
+                  className="travel-panel p-6"
                 >
-                  <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-brand text-white">
-                    <Icon className="h-5 w-5" />
+                  <div className="travel-icon mb-4">
+                    <IconBadge name={step.icon} className="h-5 w-5" />
                   </div>
-                  <h2 className="text-xl text-foreground">{step.title}</h2>
-                  <p className="mt-2 text-sm leading-relaxed text-muted">
-                    {step.text}
+                  <h3 className="text-xl text-navy">{step.title}</h3>
+                  <p className="mt-2 leading-relaxed text-muted">
+                    {step.description}
                   </p>
                 </article>
               );
@@ -86,37 +56,41 @@ export default function VisaPage() {
 
       <section className="section-pad bg-surface">
         <div className="container-page grid gap-10 lg:grid-cols-2">
-          <div>
+          <div className="travel-panel p-5 sm:p-7">
             <SectionHeading
-              eyebrow="Destinations"
-              title="Where we assist"
-              description="Tourist visa guidance for popular holidays from India."
+              eyebrow={copy.sectionWhereWeAssistEyebrow}
+              title={copy.sectionWhereWeAssistTitle}
+              description={copy.sectionWhereWeAssistDescription}
+              align="left"
+              className="mb-5"
             />
             <ul className="mt-2 grid gap-3 sm:grid-cols-2">
-              {supported.map((item) => (
+              {home.lists.visaDestinations.map(({ title: item }, index) => (
                 <li
-                  key={item}
-                  className="inline-flex items-center gap-2 rounded-xl border border-border bg-white px-4 py-3 text-sm text-foreground"
+                  key={index}
+                  className="flex items-center gap-2 rounded-xl bg-brand-soft px-3 py-3 text-sm font-medium text-navy"
                 >
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-brand" />
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-brand" aria-hidden="true" />
                   {item}
                 </li>
               ))}
             </ul>
           </div>
-          <div>
+          <div className="travel-panel p-5 sm:p-7">
             <SectionHeading
-              eyebrow="Documents"
-              title="Typical checklist"
-              description="Exact requirements vary by embassy — we confirm the latest list for your trip."
+              eyebrow={copy.sectionTypicalChecklistEyebrow}
+              title={copy.sectionTypicalChecklistTitle}
+              description={copy.sectionTypicalChecklistDescription}
+              align="left"
+              className="mb-5"
             />
-            <ul className="mt-2 space-y-3">
-              {checklist.map((item) => (
+            <ul className="list-disc space-y-3 pl-5 marker:text-accent-dark">
+              {home.lists.visaDocuments.map(({ title: item }, index) => (
                 <li
-                  key={item}
-                  className="rounded-xl border border-border bg-white px-4 py-3 text-sm text-muted"
+                  key={index}
+                  className="leading-relaxed text-muted"
                 >
-                  • {item}
+                  {item}
                 </li>
               ))}
             </ul>
@@ -125,18 +99,17 @@ export default function VisaPage() {
       </section>
 
       <section className="section-pad">
-        <div className="container-page rounded-3xl border border-border bg-brand-soft px-6 py-12 text-center md:px-12">
-          <h2 className="text-3xl text-foreground md:text-4xl">
-            Need visa help for your next trip?
+        <div className="container-page travel-banner px-6 py-12 text-center md:px-12">
+          <h2 className="text-3xl md:text-4xl">
+            {copy.headingNeedVisaHelpForYour}
           </h2>
-          <p className="mx-auto mt-3 max-w-2xl text-muted">
-            Share your destination and travel month — our team will guide you on
-            timelines, documents and the right package options.
+          <p className="mx-auto mt-3 max-w-2xl text-slate-200">
+            {copy.textShareYourDestinationAndTravel}
           </p>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-            <Button href="/contact?intent=visa">Request Visa Assistance</Button>
-            <Button href="/packages?category=international" variant="outline">
-              Browse International Trips
+            <Button href={copy.linkRequestVisaAssistance} variant="accent"><MessageSquare size={17} aria-hidden="true" />{copy.buttonRequestVisaAssistance}</Button>
+            <Button href={copy.linkBrowseInternationalTrips} variant="outline">
+              <Globe size={17} aria-hidden="true" />{copy.buttonBrowseInternationalTrips}
             </Button>
           </div>
         </div>

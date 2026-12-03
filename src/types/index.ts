@@ -1,3 +1,5 @@
+import type { PackageDetails } from "@/lib/package-details";
+
 export type Destination = {
   id: string;
   slug: string;
@@ -14,6 +16,14 @@ export type Destination = {
 export type ItineraryDay = {
   day: number;
   title: string;
+  description: string;
+  image?: string;
+};
+
+export type HotelOption = {
+  name: string;
+  category: string;
+  image: string;
   description: string;
 };
 
@@ -57,8 +67,10 @@ export type TourPackage = {
   inclusions: string[];
   exclusions: string[];
   hotels: string[];
+  hotelOptions?: HotelOption[];
   transportation: string[];
   importantInfo: string[];
+  detailContent?: PackageDetails;
   faqs: PackageFAQ[];
   featured?: boolean;
 };

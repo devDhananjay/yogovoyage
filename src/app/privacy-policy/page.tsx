@@ -1,77 +1,75 @@
+import { getSiteSettings } from "@/lib/site-settings.server";
 import type { Metadata } from "next";
+import { ClipboardList, FileCheck2, LockKeyhole, Mail, Share2, Shield, SlidersHorizontal } from "lucide-react";
 import PageHero from "@/components/PageHero";
-import { company } from "@/data/company";
+import { fillEditorial } from "@/lib/site-editorial";
 
-export const metadata: Metadata = {
-  title: "Privacy Policy",
-  description: `Privacy Policy for ${company.name}.`,
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { company, home } = await getSiteSettings();
+  const copy = home.editorial.privacy;
+  return { title: copy.seoTitle, description: copy.seoDescription.replaceAll("{brand}", company.name) };
+}
 
-export default function PrivacyPolicyPage() {
+export default async function PrivacyPolicyPage() {
+  const { company, home } = await getSiteSettings();
+  const copy = home.editorial.privacy;
+  const [choicesBefore, ...choicesAfter] = copy.choicesText.split("{email}");
   return (
     <>
       <PageHero
-        title="Privacy Policy"
-        description="How we collect, use and protect your information when you enquire or browse our website."
-        image="https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?w=1600&q=80"
+        icon={Shield}
+        title={copy.heroTitle}
+        description={copy.heroDescription}
+        image={copy.heroImage}
       />
-      <section className="section-pad">
-        <div className="container-page prose-custom max-w-3xl space-y-8 text-muted">
+      <section className="travel-surface py-8 md:py-14">
+        <div className="container-page travel-panel max-w-3xl space-y-6 px-5 py-7 leading-relaxed text-muted sm:p-10 [&>div]:border-t [&>div]:border-border [&>div]:pt-6">
           <p>
-            This Privacy Policy explains how {company.name} (&quot;we&quot;,
-            &quot;us&quot;) handles personal information shared through our
-            website, enquiry forms, phone, email or WhatsApp.
+            {fillEditorial(copy.introduction, { brand: company.name })}
           </p>
           <div>
-            <h2 className="mb-3 text-2xl text-foreground">Information We Collect</h2>
+            <h2 className="policy-heading"><ClipboardList aria-hidden="true" />{copy.headingInformationWeCollect}</h2>
             <p>
-              We may collect your name, phone number, email address, travel
-              preferences, destination interest, travel dates, number of
-              travellers and messages you send us. Technical data such as browser
-              type and basic analytics may also be collected.
+              {copy.textWeMayCollectYourName}
             </p>
           </div>
           <div>
-            <h2 className="mb-3 text-2xl text-foreground">How We Use Information</h2>
+            <h2 className="policy-heading"><FileCheck2 aria-hidden="true" />{copy.headingHowWeUseInformation}</h2>
             <ul className="list-disc space-y-2 pl-5">
-              <li>To respond to enquiries and prepare travel quotations</li>
-              <li>To process bookings and coordinate travel services</li>
-              <li>To send trip updates and, if you opt in, newsletters</li>
-              <li>To improve our website and customer experience</li>
+              <li>{copy.itemToRespondToEnquiriesAnd}</li>
+              <li>{copy.itemToProcessBookingsAndCoordinate}</li>
+              <li>{copy.itemToSendTripUpdatesAnd}</li>
+              <li>{copy.itemToImproveOurWebsiteAnd}</li>
             </ul>
           </div>
           <div>
-            <h2 className="mb-3 text-2xl text-foreground">Sharing of Data</h2>
+            <h2 className="policy-heading"><Share2 aria-hidden="true" />{copy.headingSharingOfData}</h2>
             <p>
-              We share necessary details only with trusted partners such as
-              hotels, transport providers or airlines to fulfil your booking. We
-              do not sell personal data.
+              {copy.textWeShareNecessaryDetailsOnly}
             </p>
           </div>
           <div>
-            <h2 className="mb-3 text-2xl text-foreground">Data Security</h2>
+            <h2 className="policy-heading"><LockKeyhole aria-hidden="true" />{copy.headingDataSecurity}</h2>
             <p>
-              We take reasonable administrative and technical measures to protect
-              your information. However, no online transmission is completely
-              secure.
+              {copy.textWeTakeReasonableAdministrativeAnd}
             </p>
           </div>
           <div>
-            <h2 className="mb-3 text-2xl text-foreground">Your Choices</h2>
+            <h2 className="policy-heading"><SlidersHorizontal aria-hidden="true" />{copy.headingYourChoices}</h2>
             <p>
-              You may request access, correction or deletion of your enquiry data
-              by emailing{" "}
-              <a className="text-brand underline" href={`mailto:${company.email}`}>
-                {company.email}
-              </a>
-              .
+              {choicesBefore}
+              {choicesAfter.length > 0 && (
+                <>
+                  <a className="text-brand underline" href={`mailto:${company.email}`}>{company.email}</a>
+                  {choicesAfter.join(company.email)}
+                </>
+              )}
             </p>
           </div>
           <div>
-            <h2 className="mb-3 text-2xl text-foreground">Contact</h2>
+            <h2 className="policy-heading"><Mail aria-hidden="true" />{copy.headingContact}</h2>
             <p>
-              For privacy-related questions, contact us at {company.email} or{" "}
-              {company.phone}. Address: {company.address}.
+              {fillEditorial(copy.contactText, { email: company.email, phone: company.phone, address: company.address })}
             </p>
           </div>
         </div>

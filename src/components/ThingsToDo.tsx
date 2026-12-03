@@ -1,6 +1,5 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
 import Reveal from "./Reveal";
 import type { HomeExperience } from "@/lib/site-settings";
 
@@ -14,22 +13,22 @@ export default function ThingsToDo({
   items: HomeExperience[];
 }) {
   return (
-    <section className="section-pad bg-white">
+    <section className="section-pad travel-surface">
       <div className="container-page">
         <Reveal className="mb-8 flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="text-sm font-semibold uppercase tracking-[0.18em] text-brand">
               {eyebrow}
             </p>
-            <h2 className="mt-2 text-3xl text-foreground md:text-4xl">
+            <h2 className="mt-2 text-3xl text-navy md:text-4xl">
               {title}
             </h2>
           </div>
           <Link
             href="/packages"
-            className="inline-flex items-center gap-1 text-sm font-semibold uppercase tracking-wide text-brand transition hover:gap-2"
+            className="inline-flex min-h-11 items-center rounded-xl border border-border bg-white px-4 text-sm font-semibold text-brand transition-colors hover:border-brand hover:bg-brand-soft"
           >
-            See all <ArrowRight className="h-4 w-4" />
+            Browse All Trips
           </Link>
         </Reveal>
 
@@ -38,21 +37,21 @@ export default function ThingsToDo({
             <Reveal key={item.id} delay={index * 100}>
               <Link
                 href={item.href}
-                className="group relative block min-h-[360px] overflow-hidden rounded-[1.75rem] md:min-h-[420px]"
+                className="group relative block min-h-[16rem] overflow-hidden rounded-2xl bg-navy shadow-lg shadow-navy/15 focus-visible:outline-accent md:min-h-[22rem]"
               >
                 <Image
                   src={item.image}
-                  alt={item.title}
+                  alt=""
                   fill
                   className="img-zoom object-cover"
                   sizes="(max-width: 768px) 100vw, 33vw"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-stone-950/75 via-stone-950/25 to-stone-950/20 transition duration-500 group-hover:from-stone-950/85" />
-                <div className="absolute inset-0 flex flex-col items-center justify-center px-6 text-center">
-                  <span className="rounded-md border border-white/50 bg-stone-950/35 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-white backdrop-blur-sm">
+                <div className="absolute inset-0 bg-linear-to-t from-navy/95 via-navy/25 to-transparent" />
+                <div className="absolute inset-x-0 bottom-0 grid justify-items-start gap-2 p-5 sm:p-6">
+                  <span className="rounded-full border border-white/40 bg-navy/65 px-3 py-1 text-xs font-semibold tracking-wide text-accent-soft">
                     {item.tag}
                   </span>
-                  <h3 className="mt-5 max-w-xs text-2xl font-bold leading-tight text-white md:text-3xl">
+                  <h3 className="max-w-xs text-2xl leading-tight text-white md:text-3xl">
                     {item.title}
                   </h3>
                 </div>

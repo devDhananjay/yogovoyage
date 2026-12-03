@@ -18,10 +18,9 @@ export default function WhatsAppButton() {
       onClick={() =>
         requireAccess({ href: whatsappLink(), external: true })
       }
-      className="fixed bottom-5 right-5 z-50 inline-flex items-center gap-2 rounded-full bg-[#25D366] px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-emerald-900/20 transition hover:scale-105 hover:bg-[#1ebe57]"
+      className="fixed right-5 bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-40 inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/30 bg-[#087b52] text-white shadow-lg shadow-emerald-900/20 transition-colors hover:bg-[#086343] focus-visible:outline-accent"
     >
-      <MessageCircle className="h-5 w-5" />
-      <span className="hidden sm:inline">WhatsApp</span>
+      <MessageCircle className="h-5 w-5" aria-hidden="true" />
     </button>
   );
 }

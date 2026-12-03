@@ -4,6 +4,7 @@ import {
   buildEnquiryMessage,
   isValidEmail,
   isValidIndianMobile,
+  todayISODate,
 } from "@/lib/enquiry";
 import { notifyTeam } from "@/lib/notify";
 
@@ -12,11 +13,12 @@ const schema = z.object({
   phone: z.string().trim(),
   email: z.string().trim().email().optional().or(z.literal("")),
   destination: z.string().trim().min(1),
-  travelDate: z.string().trim().optional().default(""),
-  travellers: z.union([z.string(), z.number()]).optional().default("2"),
+  travelDate: z.union([z.iso.date(), z.literal("")]).optional().default(""),
+  travellers: z.union([z.string(), z.number()]).transform(Number).pipe(z.number().int().min(1).max(50)).optional().default(2),
   budget: z.string().trim().optional(),
   message: z.string().trim().optional(),
   packageName: z.string().trim().optional(),
+  hotelName: z.string().trim().max(200).optional(),
 });
 
 export async function POST(req: Request) {
@@ -36,6 +38,10 @@ export async function POST(req: Request) {
       );
     }
 
+    if (body.travelDate && body.travelDate < todayISODate()) {
+      return NextResponse.json({ ok: false, error: "Travel date cannot be in the past." }, { status: 400 });
+    }
+
     const text = buildEnquiryMessage({
       name: body.name,
       phone: body.phone,
@@ -46,6 +52,7 @@ export async function POST(req: Request) {
       budget: body.budget,
       message: body.message,
       packageName: body.packageName,
+      hotelName: body.hotelName,
     });
 
     const notify = await notifyTeam({

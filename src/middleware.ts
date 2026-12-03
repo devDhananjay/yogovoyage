@@ -13,18 +13,18 @@ export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
   const token = req.cookies.get(COOKIE)?.value;
 
-  let role: string | null = null;
+  let hasSession = false;
   if (token) {
     try {
       const { payload } = await jwtVerify(token, secretKey());
-      role = String(payload.role || "");
+      hasSession = Boolean(payload.sub && typeof payload.email === "string");
     } catch {
-      role = null;
+      hasSession = false;
     }
   }
 
   if (pathname.startsWith("/admin")) {
-    if (!token || role !== "SUPERADMIN") {
+    if (!hasSession) {
       const url = req.nextUrl.clone();
       url.pathname = "/login";
       url.searchParams.set("next", pathname);
@@ -33,7 +33,7 @@ export async function middleware(req: NextRequest) {
   }
 
   if (pathname.startsWith("/account")) {
-    if (!token) {
+    if (!hasSession) {
       const url = req.nextUrl.clone();
       url.pathname = "/login";
       const next =

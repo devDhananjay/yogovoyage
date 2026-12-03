@@ -1,4 +1,8 @@
+import "server-only";
+import { cache } from "react";
 import type { Destination, TourPackage } from "@/types";
+import { readPackageStays } from "./package-stays";
+import { readPackageDetails } from "./package-details.server";
 import { prisma } from "@/lib/db";
 import { destinations as staticDestinations } from "@/data/destinations";
 import { packages as staticPackages } from "@/data/packages";
@@ -65,6 +69,7 @@ export function mapDbPackage(p: {
   hotels: string;
   transportation: string;
   importantInfo: string;
+  detailContent: string | null;
   faqs: string;
 }): TourPackage {
   return {
@@ -92,49 +97,48 @@ export function mapDbPackage(p: {
     itinerary: parseJson(p.itinerary, []),
     inclusions: parseJson(p.inclusions, []),
     exclusions: parseJson(p.exclusions, []),
-    hotels: parseJson(p.hotels, []),
+    ...readPackageStays(p.hotels),
     transportation: parseJson(p.transportation, []),
     importantInfo: parseJson(p.importantInfo, []),
+    detailContent: readPackageDetails(p.detailContent),
     faqs: parseJson(p.faqs, []),
   };
 }
 
-export async function getPublishedDestinations(): Promise<Destination[]> {
+export const getPublishedDestinations = cache(async (): Promise<Destination[]> => {
   try {
     const rows = await prisma.destination.findMany({
       where: { published: true },
       orderBy: { name: "asc" },
     });
-    if (rows.length) return rows.map(mapDbDestination);
+    return rows.map(mapDbDestination);
   } catch {
     /* fall back to static */
   }
   return staticDestinations;
-}
+});
 
-export async function getPublishedPackages(): Promise<TourPackage[]> {
+export const getPublishedPackages = cache(async (): Promise<TourPackage[]> => {
   try {
     const rows = await prisma.package.findMany({
       where: { published: true },
       orderBy: { startingPrice: "asc" },
     });
-    if (rows.length) return rows.map(mapDbPackage);
+    return rows.map(mapDbPackage);
   } catch {
     /* fall back to static */
   }
   return staticPackages;
-}
+});
 
-export async function getPackageBySlugDb(
-  slug: string,
-): Promise<TourPackage | undefined> {
+export const getPackageBySlugDb = cache(async (slug: string): Promise<TourPackage | undefined> => {
   try {
     const row = await prisma.package.findFirst({
       where: { slug, published: true },
     });
-    if (row) return mapDbPackage(row);
+    return row ? mapDbPackage(row) : undefined;
   } catch {
     /* fall back */
   }
   return staticPackages.find((p) => p.slug === slug);
-}
+});

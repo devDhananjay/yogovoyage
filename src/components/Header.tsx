@@ -1,318 +1,288 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import Image from "next/image";
+import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
-import {
-  ChevronDown,
-  Heart,
-  Map,
-  Menu,
-  Phone,
-  UserRound,
-  X,
-} from "lucide-react";
-import { navLinks } from "@/data/company";
-import { destinations } from "@/data/destinations";
+import { Briefcase, CalendarDays, ChevronDown, Compass, FileText, Globe, House, Info, LogIn, Mail, MapPin, Menu, Package, Phone, UserRound, X, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useSiteSettings } from "./SiteSettingsProvider";
-import Logo from "./Logo";
-import SiteSearch from "./SiteSearch";
+import { getDestinationCategory } from "@/app/packages/package-search";
+import { useCatalog, useSiteSettings } from "./SiteSettingsProvider";
+import { tripStyleIcons } from "@/lib/travel-icons";
+import type { TripType } from "@/types";
 
-const topLeftLinks = [
-  { href: "/packages?category=international", label: "International" },
-  { href: "/packages?category=domestic", label: "India Holidays" },
-  { href: "/visa", label: "Visa Assistance" },
-];
+const navigationIcons: Record<string, LucideIcon> = {
+  "/": House,
+  "/international-tours": Globe,
+  "/domestic-tours": MapPin,
+  "/packages": Package,
+  "/about": Info,
+  "/services": Briefcase,
+  "/visa": FileText,
+  "/destinations": Compass,
+  "/contact": Mail,
+};
 
-const topRightLinks = [
-  { href: "/about", label: "About Us" },
-  { href: "/contact", label: "Contact" },
-];
+function packageMenuIcon(href: string) {
+  const query = href.split("?")[1]?.split("#")[0];
+  const tripType = new URLSearchParams(query).get("tripType") as TripType | null;
+  return tripType && Object.hasOwn(tripStyleIcons, tripType) ? tripStyleIcons[tripType] : Package;
+}
 
-const primaryNav = [
-  {
-    label: "Things to do",
-    href: "/services",
-    children: [
-      { href: "/packages?tripType=leisure", label: "Leisure escapes" },
-      { href: "/packages?tripType=adventure", label: "Adventure" },
-      { href: "/packages?tripType=honeymoon", label: "Honeymoon" },
-      { href: "/packages?tripType=family", label: "Family holidays" },
-    ],
-  },
-  {
-    label: "Where to go",
-    href: "/destinations",
-    children: destinations.map((d) => ({
-      href: `/packages?destination=${d.slug}`,
-      label: d.name,
-    })),
-  },
-  {
-    label: "Plan your trip",
-    href: "/contact",
-    children: [
-      { href: "/packages", label: "Tour packages" },
-      { href: "/contact", label: "Get a free quote" },
-      { href: "/services", label: "Travel services" },
-      { href: "/about", label: "Why Yogo Voyage" },
-    ],
-  },
-  {
-    label: "Packages",
-    href: "/packages",
-  },
-];
-
-export default function Header() {
+export default function Header({ signedIn }: { signedIn: boolean }) {
+  const { company, home } = useSiteSettings();
+  const copy = home.editorial.header;
+  const { destinations } = useCatalog();
   const pathname = usePathname();
-  const { company } = useSiteSettings();
+  const accountHref = signedIn ? "/account" : copy.linkLogin;
+  const accountLabel = signedIn ? copy.buttonMyAccount : copy.buttonLogin;
+  const AccountIcon = signedIn ? UserRound : LogIn;
+  const primaryNav = home.lists.headerMenu.filter(({ href, label }) => href && label).map((item) => {
+    const { submenu } = item;
+    const children = submenu === "packageStyles"
+      ? home.lists.packageMenu.filter(({ href, label }) => href && label).map(({ href, label }) => ({
+          href, label, Icon: packageMenuIcon(href),
+        }))
+      : destinations.filter((destination) => getDestinationCategory(destination) === submenu).map(({ slug, name }) => ({
+          href: `/packages?category=${submenu}&destination=${slug}`, label: name, Icon: MapPin,
+        }));
+    return { label: item.label, href: item.href, Icon: navigationIcons[item.href.split(/[?#]/)[0]] ?? Compass, children };
+  });
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
   const [activeMenu, setActiveMenu] = useState<string | null>(null);
+  const menuButton = useRef<HTMLButtonElement>(null);
   const isAdmin = pathname?.startsWith("/admin");
+  const isHome = pathname === "/";
 
   useEffect(() => {
     if (isAdmin) return;
-    const onScroll = () => setScrolled(window.scrollY > 8);
+    const onScroll = () => setScrolled(window.scrollY > 24);
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, [isAdmin]);
 
   useEffect(() => {
-    if (isAdmin) return;
-    document.body.style.overflow = open ? "hidden" : "";
+    if (isAdmin || !open) return;
+    const desktop = window.matchMedia("(min-width: 64rem)");
+    const closeOnDesktop = () => {
+      if (desktop.matches) setOpen(false);
+    };
+    document.body.style.overflow = "hidden";
+    desktop.addEventListener("change", closeOnDesktop);
     return () => {
       document.body.style.overflow = "";
+      desktop.removeEventListener("change", closeOnDesktop);
     };
   }, [open, isAdmin]);
 
-  if (isAdmin) {
-    return null;
-  }
+  if (isAdmin) return null;
+
+  const overlay = isHome && !scrolled && !open;
 
   return (
     <header
       className={cn(
-        "sticky top-0 z-50 bg-white transition-shadow duration-300",
-        scrolled ? "shadow-[0_8px_30px_rgba(15,23,42,0.08)]" : "shadow-none",
+        "fixed inset-x-0 top-0 z-[55] border-b border-white/12 text-white transition-colors",
+        overlay ? "bg-navy/70 backdrop-blur-md" : "bg-navy shadow-md shadow-navy/15",
       )}
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && open) {
+          setOpen(false);
+          menuButton.current?.focus();
+        }
+      }}
     >
-      {/* Top utility bar */}
-      <div className="hidden border-b border-stone-200/80 bg-white lg:block">
-        <div className="container-page flex h-9 items-center justify-between text-[12px] text-stone-600">
-          <div className="flex items-center gap-5">
-            {topLeftLinks.map((link) => (
-              <Link
-                key={link.href}
-                href={link.href}
-                className="transition hover:text-brand"
-              >
-                {link.label}
-              </Link>
-            ))}
-          </div>
-          <div className="flex items-center gap-5">
-            {topRightLinks.map((link) => (
-              <Link
-                key={link.href}
-                href={link.href}
-                className="transition hover:text-brand"
-              >
-                {link.label}
-              </Link>
-            ))}
-            <a
-              href={`tel:${company.phoneRaw}`}
-              className="inline-flex items-center gap-1.5 font-medium text-stone-700 transition hover:text-brand"
-            >
-              <Phone className="h-3.5 w-3.5" />
-              {company.phone}
-            </a>
-          </div>
-        </div>
-      </div>
+      <div
+        className="mx-auto flex w-full max-w-[1440px] items-center gap-3 px-4 xl:gap-4"
+        style={{ height: "var(--site-header-height)" }}
+      >
+        <Link
+          href="/"
+          aria-label={company.name}
+          onClick={() => setOpen(false)}
+          className="flex max-w-[calc(100%-3.75rem)] shrink-0 items-center gap-2.5 text-[1.05rem] font-semibold tracking-tight text-white lg:max-w-52 xl:text-xl"
+        >
+          <Image src={company.logoMark} alt="" width={44} height={44} className="size-10 shrink-0 rounded-full bg-white object-contain sm:size-11" />
+          <span className="min-w-0 break-words leading-tight lg:hidden min-[70rem]:inline">{company.name}</span>
+        </Link>
 
-      {/* Main nav */}
-      <div className="border-b border-stone-200/80">
-        <div className="container-page grid h-[4.5rem] grid-cols-[auto_1fr_auto] items-center gap-4 md:h-[5.25rem]">
-          <Logo priority size="md" />
+        <nav aria-label="Main navigation" className="hidden flex-1 items-center justify-center gap-0.5 lg:flex xl:gap-1">
+          {primaryNav.map((item) => {
+            const Icon = item.Icon;
+            const hasChildren = Boolean(item.children?.length);
+            const isOpen = activeMenu === item.label;
+            const isCurrent = pathname === item.href;
+            const menuId = `desktop-menu-${item.label.toLowerCase().replaceAll(" ", "-")}`;
 
-          <nav className="hidden items-center justify-center gap-1 xl:flex">
-            {primaryNav.map((item) => {
-              const hasChildren = Boolean(item.children?.length);
-              const isOpen = activeMenu === item.label;
-
-              return (
-                <div
-                  key={item.label}
-                  className="relative"
-                  onMouseEnter={() =>
-                    hasChildren ? setActiveMenu(item.label) : setActiveMenu(null)
+            return (
+              <div
+                key={item.label}
+                className="relative flex items-center rounded-lg hover:bg-white/8"
+                onMouseLeave={(event) => {
+                  if (!event.currentTarget.contains(document.activeElement)) setActiveMenu(null);
+                }}
+                onBlur={(event) => {
+                  if (!event.currentTarget.contains(event.relatedTarget)) setActiveMenu(null);
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape" && isOpen) {
+                    setActiveMenu(null);
+                    event.currentTarget.querySelector("button")?.focus();
                   }
-                  onMouseLeave={() => setActiveMenu(null)}
+                }}
+              >
+                <Link
+                  href={item.href}
+                  onMouseEnter={() => setActiveMenu(hasChildren ? item.label : null)}
+                  aria-current={isCurrent ? "page" : undefined}
+                  onClick={() => setActiveMenu(null)}
+                  className={cn(
+                    "inline-flex min-h-10 items-center gap-1.5 rounded-lg px-1.5 text-sm font-medium whitespace-nowrap transition-colors hover:text-accent-soft focus-visible:outline-accent xl:px-2",
+                    hasChildren && "pr-0.5",
+                    isCurrent && "text-accent-soft underline decoration-accent/80 underline-offset-5",
+                  )}
                 >
-                  <Link
-                    href={item.href}
-                    className={cn(
-                      "inline-flex items-center gap-1.5 px-3 py-2 text-[13px] font-bold uppercase tracking-[0.08em] text-brand transition",
-                      isOpen && "text-brand-dark",
-                    )}
+                  <Icon className="hidden size-3.5 shrink-0 text-accent-soft min-[85rem]:block" aria-hidden="true" />
+                  {item.label}
+                </Link>
+                {hasChildren ? (
+                  <button
+                    type="button"
+                    aria-label={`Show ${item.label.toLowerCase()}`}
+                    aria-controls={menuId}
+                    aria-expanded={isOpen}
+                    className="grid min-h-10 w-6 place-items-center rounded-lg text-slate-200 hover:text-accent-soft focus-visible:outline-accent"
+                    onClick={() => setActiveMenu(isOpen ? null : item.label)}
                   >
-                    {item.label}
-                    {hasChildren ? (
-                      <ChevronDown
-                        className={cn(
-                          "h-3.5 w-3.5 transition",
-                          isOpen && "rotate-180",
-                        )}
-                      />
-                    ) : null}
-                  </Link>
-                  <span
-                    className={cn(
-                      "absolute inset-x-3 -bottom-0.5 h-[3px] rounded-full bg-brand transition",
-                      isOpen ? "opacity-100" : "opacity-0",
-                    )}
-                  />
+                    <ChevronDown
+                      className={cn(
+                        "h-3.5 w-3.5 transition",
+                        isOpen && "rotate-180",
+                      )}
+                      aria-hidden="true"
+                    />
+                  </button>
+                ) : null}
 
-                  {hasChildren && isOpen ? (
-                    <div className="absolute left-1/2 top-full z-50 w-56 -translate-x-1/2 pt-3">
-                      <div className="overflow-hidden rounded-2xl border border-stone-200 bg-white py-2 shadow-[0_18px_50px_rgba(15,23,42,0.12)]">
-                        {item.children!.map((child) => (
-                          <Link
-                            key={child.href + child.label}
-                            href={child.href}
-                            className="block px-4 py-2.5 text-sm font-medium text-stone-700 transition hover:bg-brand-soft hover:text-brand"
-                          >
-                            {child.label}
-                          </Link>
-                        ))}
-                      </div>
+                {hasChildren ? (
+                  <div id={menuId} hidden={!isOpen} className="absolute left-1/2 top-full z-50 w-52 -translate-x-1/2 pt-2">
+                    <div className="overflow-hidden rounded-xl border border-accent/25 bg-navy p-1.5 shadow-xl shadow-navy/25">
+                      {item.children.map(({ href, label, Icon }) => (
+                        <Link
+                          key={href + label}
+                          href={href}
+                          onClick={() => setActiveMenu(null)}
+                          className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm text-white transition-colors hover:bg-white/10 hover:text-accent-soft focus-visible:outline-accent"
+                        >
+                          <Icon className="size-4 shrink-0 text-accent-soft" aria-hidden="true" />
+                          {label}
+                        </Link>
+                      ))}
                     </div>
-                  ) : null}
-                </div>
-              );
-            })}
-          </nav>
+                  </div>
+                ) : null}
+              </div>
+            );
+          })}
+        </nav>
 
-          <div className="hidden items-center justify-end gap-3 xl:flex">
-            <Link
-              href="/account?tab=favorites"
-              className="inline-flex items-center gap-2.5 rounded-xl px-2 py-1.5 transition hover:bg-stone-50"
-            >
-              <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-red-500 text-white shadow-sm shadow-red-500/30">
-                <Heart className="h-3.5 w-3.5 fill-white" />
-              </span>
-              <span className="leading-tight">
-                <span className="block text-[13px] font-bold text-stone-800">
-                  Wishlist
-                </span>
-                <span className="block text-[11px] text-stone-500">
-                  Save favourites
-                </span>
-              </span>
-            </Link>
-            <SiteSearch />
-            <Link
-              href="/visa"
-              className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-stone-100 text-stone-800 transition hover:bg-brand-soft hover:text-brand"
-              aria-label="Visa assistance"
-            >
-              <Map className="h-4 w-4" />
-            </Link>
-            <Link
-              href="/account"
-              className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-stone-100 text-stone-800 transition hover:bg-brand-soft hover:text-brand"
-              aria-label="My account"
-            >
-              <UserRound className="h-4 w-4" />
-            </Link>
-          </div>
-
-          <div className="ml-auto flex items-center gap-2 xl:hidden">
-            <Link
-              href="/account?tab=favorites"
-              className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-red-500 text-white"
-              aria-label="Wishlist"
-            >
-              <Heart className="h-4 w-4 fill-white" />
-            </Link>
-            <SiteSearch />
-            <Link
-              href="/account"
-              className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-stone-100 text-stone-800"
-              aria-label="My account"
-            >
-              <UserRound className="h-4 w-4" />
-            </Link>
-            <button
-              type="button"
-              className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-stone-100 text-stone-800"
-              aria-label={open ? "Close menu" : "Open menu"}
-              onClick={() => setOpen((v) => !v)}
-            >
-              {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-            </button>
-          </div>
+        <div className="ml-auto hidden items-center gap-2 lg:flex xl:gap-3">
+          <Link
+            href={accountHref}
+            aria-current={pathname === accountHref ? "page" : undefined}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-md px-1 py-2 text-sm font-semibold whitespace-nowrap transition-colors hover:text-accent-soft focus-visible:outline-accent"
+          >
+            <AccountIcon className="size-4 shrink-0 text-accent" aria-hidden="true" />
+            {accountLabel}
+          </Link>
+          <a
+            href={`tel:${company.phoneRaw}`}
+            aria-label={`Call ${company.phone}`}
+            className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg border border-white/25 px-2.5 text-sm font-medium transition-colors hover:border-accent focus-visible:outline-accent"
+          >
+            <Phone className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+            <span className="hidden whitespace-nowrap 2xl:inline">{company.phone}</span>
+          </a>
+          <Link href={copy.linkPlanATrip} aria-current={pathname === "/contact" ? "page" : undefined} className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg bg-[#f8d58f] px-3 text-sm font-bold whitespace-nowrap text-navy transition-colors hover:bg-[#ffe5ad] focus-visible:outline-accent">
+            <CalendarDays className="hidden size-4 shrink-0 min-[85rem]:block" aria-hidden="true" />
+            {copy.buttonPlanATrip}
+          </Link>
         </div>
+
+        <button
+          type="button"
+          ref={menuButton}
+          className="ml-auto inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/20 bg-white/10 text-white focus-visible:outline-accent lg:hidden"
+          aria-label={open ? "Close menu" : "Open menu"}
+          aria-expanded={open}
+          onClick={() => setOpen((v) => !v)}
+        >
+          {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+        </button>
       </div>
 
       {open ? (
-        <div className="border-b border-stone-200 bg-white xl:hidden">
-          <nav className="container-page flex max-h-[75vh] flex-col gap-1 overflow-y-auto py-4">
-            {primaryNav.map((item) => (
-              <div key={item.label} className="border-b border-stone-100 py-2">
+        <div className="border-t border-white/15 bg-navy shadow-xl lg:hidden">
+          <nav aria-label="Mobile navigation" className="container-page max-h-[calc(100dvh-var(--site-header-height))] overflow-y-auto py-4">
+            <div className="grid grid-cols-2 gap-2 pb-3">
+              <Link href={copy.linkBrowsePackages} onClick={() => setOpen(false)} className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/25 px-2 py-3 text-center text-sm font-semibold hover:bg-white/10">
+                <Package className="size-4 shrink-0 text-accent-soft" aria-hidden="true" />
+                {copy.buttonBrowsePackages}
+              </Link>
+              <Link href={copy.linkPlanATrip} onClick={() => setOpen(false)} className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#f8d58f] px-2 py-3 text-center text-sm font-bold text-navy">
+                <CalendarDays className="size-4 shrink-0" aria-hidden="true" />
+                {copy.buttonPlanATrip}
+              </Link>
+            </div>
+            {primaryNav.map(({ Icon, ...item }) => (
+              item.children.length ? (
+                <details key={item.label} className="group border-t border-white/10">
+                  <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-2 text-base font-medium [&::-webkit-details-marker]:hidden">
+                    <span className="flex items-center gap-2.5">
+                      <Icon className="size-4 shrink-0 text-accent-soft" aria-hidden="true" />
+                      {item.href === "/packages" ? "Holiday Themes" : item.label}
+                    </span>
+                    <ChevronDown className="size-4 shrink-0 text-accent-soft group-open:rotate-180" aria-hidden="true" />
+                  </summary>
+                  <div className="grid grid-cols-2 gap-1 pb-2">
+                    {item.href !== "/packages" ? (
+                      <Link href={item.href} onClick={() => setOpen(false)} className="col-span-2 rounded-lg bg-white/10 px-3 py-2.5 text-sm font-semibold text-accent-soft">
+                        Browse {item.label}
+                      </Link>
+                    ) : null}
+                    {item.children.map(({ href, label, Icon }) => (
+                      <Link key={href + label} href={href} onClick={() => setOpen(false)} className="flex items-start gap-2 rounded-lg px-3 py-2.5 text-sm text-slate-100 hover:bg-white/10">
+                        <Icon className="mt-0.5 size-3.5 shrink-0 text-accent-soft" aria-hidden="true" />
+                        {label}
+                      </Link>
+                    ))}
+                  </div>
+                </details>
+              ) : (
                 <Link
+                  key={item.label}
                   href={item.href}
+                  aria-current={pathname === item.href ? "page" : undefined}
                   onClick={() => setOpen(false)}
-                  className="block px-2 py-2 text-sm font-bold uppercase tracking-wide text-brand"
+                  className="flex min-h-11 items-center gap-2.5 border-t border-white/10 px-2 font-medium aria-[current=page]:text-accent-soft"
                 >
+                  <Icon className="size-4 shrink-0 text-accent-soft" aria-hidden="true" />
                   {item.label}
                 </Link>
-                {item.children?.map((child) => (
-                  <Link
-                    key={child.href + child.label}
-                    href={child.href}
-                    onClick={() => setOpen(false)}
-                    className="block rounded-lg px-3 py-2 text-sm text-stone-600 hover:bg-brand-soft hover:text-brand"
-                  >
-                    {child.label}
-                  </Link>
-                ))}
-              </div>
+              )
             ))}
-            {navLinks.map((link) => (
-              <Link
-                key={link.href}
-                href={link.href}
-                onClick={() => setOpen(false)}
-                className="rounded-xl px-3 py-3 text-base font-medium text-foreground hover:bg-brand-soft hover:text-brand"
-              >
-                {link.label}
+            <div className="grid grid-cols-2 gap-2 border-t border-white/10 pt-3">
+              <Link href={accountHref} aria-current={pathname === accountHref ? "page" : undefined} onClick={() => setOpen(false)} className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-white/10 px-2 py-3 text-center text-sm font-semibold">
+                <AccountIcon className="size-4 shrink-0 text-accent" aria-hidden="true" />
+                {accountLabel}
               </Link>
-            ))}
-            <Link
-              href="/account?tab=favorites"
-              onClick={() => setOpen(false)}
-              className="inline-flex items-center gap-3 rounded-xl px-3 py-3 text-base font-medium text-foreground hover:bg-brand-soft hover:text-brand"
-            >
-              <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-red-500 text-white">
-                <Heart className="h-3.5 w-3.5 fill-white" />
-              </span>
-              <span>
-                <span className="block font-bold">Wishlist</span>
-                <span className="block text-sm text-muted">Save favourites</span>
-              </span>
-            </Link>
-            <a
-              href={`tel:${company.phoneRaw}`}
-              className="mt-2 rounded-xl bg-brand px-4 py-3 text-center text-sm font-semibold text-white"
-            >
-              Call {company.phone}
-            </a>
+              <a href={`tel:${company.phoneRaw}`} className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-white/10 px-2 py-3 text-center text-sm font-semibold">
+                <Phone className="size-4 shrink-0 text-accent" aria-hidden="true" />
+                {copy.buttonCallUs}
+              </a>
+            </div>
           </nav>
         </div>
       ) : null}

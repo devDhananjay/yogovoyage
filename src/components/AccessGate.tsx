@@ -6,17 +6,19 @@ import {
   FormEvent,
   useCallback,
   useContext,
-  useEffect,
   useMemo,
   useState,
+  useSyncExternalStore,
 } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { X } from "lucide-react";
-import { destinations } from "@/data/destinations";
-import { isValidIndianMobile } from "@/lib/enquiry";
+import { ArrowRight, MapPin, MessageCircle, Phone, UserRound, X } from "lucide-react";
+import { useCatalog } from "./SiteSettingsProvider";
+import { isValidIndianMobile, type EnquiryDelivery } from "@/lib/enquiry";
+import EnquiryReceipt from "./EnquiryReceipt";
 import {
   hasGuestEnquiryDone,
   markGuestEnquiryDone,
+  subscribeToGuestEnquiry,
 } from "@/lib/guest-gate";
 import Button from "./Button";
 
@@ -30,45 +32,24 @@ type AccessGateContextValue = {
   ready: boolean;
   allowed: boolean;
   requireAccess: (action?: PendingAction) => boolean;
-  refresh: () => Promise<void>;
 };
 
 const AccessGateContext = createContext<AccessGateContextValue | null>(null);
 
-export function AccessGateProvider({ children }: { children: React.ReactNode }) {
+export function AccessGateProvider({ children, signedIn }: { children: React.ReactNode; signedIn: boolean }) {
+  const { destinations } = useCatalog();
   const pathname = usePathname();
   const router = useRouter();
-  const [ready, setReady] = useState(false);
-  const [loggedIn, setLoggedIn] = useState(false);
-  const [guestOk, setGuestOk] = useState(false);
+  const guestOk = useSyncExternalStore(subscribeToGuestEnquiry, hasGuestEnquiryDone, () => null);
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState<PendingAction | null>(null);
   const [form, setForm] = useState({ name: "", phone: "", destination: "" });
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [delivery, setDelivery] = useState<EnquiryDelivery>();
 
-  const refresh = useCallback(async () => {
-    setGuestOk(hasGuestEnquiryDone());
-    try {
-      const res = await fetch("/api/auth/me");
-      if (!res.ok) {
-        setLoggedIn(false);
-        return;
-      }
-      const data = (await res.json()) as { user?: unknown };
-      setLoggedIn(Boolean(data.user));
-    } catch {
-      setLoggedIn(false);
-    } finally {
-      setReady(true);
-    }
-  }, []);
-
-  useEffect(() => {
-    void refresh();
-  }, [refresh, pathname]);
-
-  const allowed = loggedIn || guestOk;
+  const ready = signedIn || guestOk !== null;
+  const allowed = signedIn || guestOk === true;
 
   const continuePending = useCallback(
     (action: PendingAction | null) => {
@@ -87,22 +68,33 @@ export function AccessGateProvider({ children }: { children: React.ReactNode }) 
 
   const requireAccess = useCallback(
     (action?: PendingAction) => {
-      if (loggedIn || hasGuestEnquiryDone()) {
-        setGuestOk(true);
+      if (signedIn || hasGuestEnquiryDone()) {
         if (action) continuePending(action);
         return true;
       }
       setPending(action || null);
       setOpen(true);
       setError("");
+      setDelivery(undefined);
       return false;
     },
-    [loggedIn, continuePending],
+    [signedIn, continuePending],
   );
+
+  function finishGuestRequest(resume: boolean) {
+    markGuestEnquiryDone();
+    setOpen(false);
+    if (resume) continuePending(pending);
+    setPending(null);
+    setDelivery(undefined);
+    setForm({ name: "", phone: "", destination: "" });
+  }
 
   async function onGuestSubmit(e: FormEvent) {
     e.preventDefault();
+    if (submitting) return;
     setError("");
+    setDelivery(undefined);
     if (!form.name.trim() || form.name.trim().length < 2) {
       setError("Please enter your name.");
       return;
@@ -121,32 +113,21 @@ export function AccessGateProvider({ children }: { children: React.ReactNode }) 
       const res = await fetch("/api/callback", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...form,
-          silentClientNotify: true,
-        }),
+        body: JSON.stringify({ ...form, source: "guest-access" }),
       });
-      const data = (await res.json()) as {
-        ok?: boolean;
-        error?: string;
-        whatsappUrl?: string;
-      };
+      const data = (await res.json()) as EnquiryDelivery;
       if (!res.ok || !data.ok) {
         setError(data.error || "Could not submit. Please try again.");
         setSubmitting(false);
         return;
       }
 
-      markGuestEnquiryDone();
-      setGuestOk(true);
-      setOpen(false);
-      // Still open WhatsApp so team gets the lead on WA too
-      if (data.whatsappUrl) {
-        window.open(data.whatsappUrl, "_blank", "noopener,noreferrer");
+      const sent = data.emailSent || data.whatsappApiSent;
+      if (sent && !pending?.external) {
+        finishGuestRequest(true);
+      } else {
+        setDelivery(data);
       }
-      continuePending(pending);
-      setPending(null);
-      setForm({ name: "", phone: "", destination: "" });
     } catch {
       setError("Something went wrong. Please try again.");
     } finally {
@@ -155,8 +136,8 @@ export function AccessGateProvider({ children }: { children: React.ReactNode }) 
   }
 
   const value = useMemo(
-    () => ({ ready, allowed, requireAccess, refresh }),
-    [ready, allowed, requireAccess, refresh],
+    () => ({ ready, allowed, requireAccess }),
+    [ready, allowed, requireAccess],
   );
 
   if (pathname?.startsWith("/admin")) {
@@ -166,7 +147,7 @@ export function AccessGateProvider({ children }: { children: React.ReactNode }) 
   return (
     <AccessGateContext.Provider value={value}>
       {children}
-      {open ? (
+      {open && !signedIn ? (
         <div className="fixed inset-0 z-[70] flex items-end justify-center bg-stone-950/55 p-4 sm:items-center">
           <div
             role="dialog"
@@ -199,8 +180,8 @@ export function AccessGateProvider({ children }: { children: React.ReactNode }) 
 
             <div className="mb-4">
               <Link
-                href={`/login?next=${encodeURIComponent(pending?.href || pathname || "/")}`}
-                className="inline-flex w-full items-center justify-center rounded-xl bg-brand px-4 py-3 text-sm font-semibold text-white"
+                href={`/login?next=${encodeURIComponent((pending?.external ? pathname : pending?.href) || pathname || "/")}`}
+            className="inline-flex w-full items-center justify-center rounded-[1.25rem] bg-brand px-4 py-3 text-sm font-semibold text-white"
                 onClick={() => setOpen(false)}
               >
                 Log in to continue
@@ -212,7 +193,7 @@ export function AccessGateProvider({ children }: { children: React.ReactNode }) 
 
             <form onSubmit={onGuestSubmit} className="space-y-3" noValidate>
               <label className="form-field">
-                <span>Name *</span>
+                <span><UserRound aria-hidden="true" />Name *</span>
                 <input
                   className="form-control"
                   value={form.name}
@@ -224,7 +205,7 @@ export function AccessGateProvider({ children }: { children: React.ReactNode }) 
                 />
               </label>
               <label className="form-field">
-                <span>Phone *</span>
+                <span><Phone aria-hidden="true" />Phone *</span>
                 <input
                   className="form-control"
                   value={form.phone}
@@ -237,7 +218,7 @@ export function AccessGateProvider({ children }: { children: React.ReactNode }) 
                 />
               </label>
               <label className="form-field">
-                <span>Destination *</span>
+                <span><MapPin aria-hidden="true" />Destination *</span>
                 <select
                   className="form-control"
                   value={form.destination}
@@ -259,9 +240,18 @@ export function AccessGateProvider({ children }: { children: React.ReactNode }) 
                   {error}
                 </p>
               ) : null}
-              <Button type="submit" className="w-full" disabled={submitting}>
-                {submitting ? "Saving..." : "Submit & continue"}
-              </Button>
+              {delivery && (
+                <EnquiryReceipt delivery={delivery} sentMessage="Your details were sent."
+                  onSend={() => finishGuestRequest(!pending?.external)} />
+              )}
+              {delivery && (delivery.emailSent || delivery.whatsappApiSent) ? (
+                <Button type="button" className="w-full" onClick={() => finishGuestRequest(true)}><MessageCircle size={16} aria-hidden="true" />Continue to WhatsApp</Button>
+              ) : (
+                <Button type="submit" className="w-full" disabled={submitting}>
+                  {submitting ? "Saving..." : "Submit & continue"}
+                  <ArrowRight size={16} aria-hidden="true" />
+                </Button>
+              )}
             </form>
           </div>
         </div>
@@ -287,7 +277,6 @@ export function useAccessGate() {
         }
         return true;
       },
-      refresh: async () => undefined,
     } satisfies AccessGateContextValue;
   }
   return ctx;

@@ -1,11 +1,13 @@
 "use client";
 
 import { FormEvent, useState } from "react";
+import { MailPlus } from "lucide-react";
 import { isValidEmail } from "@/lib/enquiry";
 import Button from "./Button";
 import { useSiteSettings } from "./SiteSettingsProvider";
 
 export default function NewsletterForm() {
+  const copy = useSiteSettings().home.editorial.newsletter;
   const { company } = useSiteSettings();
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
@@ -39,12 +41,12 @@ export default function NewsletterForm() {
         type="email"
         value={email}
         onChange={(e) => setEmail(e.target.value)}
-        placeholder="Enter your email"
+        placeholder={copy.placeholderEnterYourEmail}
         className="w-full flex-1 rounded-xl border border-border bg-white px-4 py-3 outline-none focus:border-brand"
         aria-label="Email for newsletter"
       />
       <Button type="submit" size="lg">
-        Subscribe
+        <MailPlus size={18} aria-hidden="true" />{copy.buttonSubscribe}
       </Button>
       {message ? (
         <p

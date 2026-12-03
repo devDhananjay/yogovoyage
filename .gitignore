@@ -48,6 +48,7 @@ next-env.d.ts
 # local admin uploads (keep folder via .gitkeep)
 /public/uploads/*
 !/public/uploads/.gitkeep
+/data/uploads/
 
 # nested service deps + local db
 **/node_modules/

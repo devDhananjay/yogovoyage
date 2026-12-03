@@ -7,7 +7,7 @@ const schema = z.object({
   name: z.string().trim().min(2),
   phone: z.string().trim(),
   destination: z.string().trim().min(1),
-  silentClientNotify: z.boolean().optional(),
+  source: z.enum(["callback", "guest-access"]).default("callback"),
 });
 
 export async function POST(req: Request) {
@@ -21,8 +21,9 @@ export async function POST(req: Request) {
     }
 
     const phone = body.phone.replace(/\s+/g, "");
+    const guestAccess = body.source === "guest-access";
     const message = [
-      "New Call Back / Guest Access Request — Yogo Voyage",
+      guestAccess ? "New Guest Access Request — Yogo Voyage" : "New Call Back Request — Yogo Voyage",
       "",
       `Name: ${body.name}`,
       `Phone: ${phone}`,
@@ -30,16 +31,16 @@ export async function POST(req: Request) {
     ].join("\n");
 
     const notify = await notifyTeam({
-      subject: `Call back / access request from ${body.name}`,
+      subject: guestAccess ? `Guest access request from ${body.name}` : `Call back request from ${body.name}`,
       message,
       fromName: body.name,
       fromEmail: `${phone}@guest.yogovoyage.com`,
-    });
+    }, { sendWhatsApp: guestAccess });
 
     return NextResponse.json({
       ok: true,
       whatsappUrl: notify.whatsappUrl,
-      mailtoUrl: notify.emailSent ? undefined : notify.mailtoUrl,
+      mailtoUrl: guestAccess && !notify.emailSent ? notify.mailtoUrl : undefined,
       emailSent: notify.emailSent,
       whatsappApiSent: notify.whatsappApiSent,
     });

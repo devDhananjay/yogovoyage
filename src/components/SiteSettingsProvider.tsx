@@ -8,6 +8,7 @@ import {
   type SiteCompany,
   type SiteSettingsData,
 } from "@/lib/site-settings";
+import type { Destination, TourPackage } from "@/types";
 
 type SiteContextValue = {
   company: SiteCompany;
@@ -17,12 +18,17 @@ type SiteContextValue = {
 };
 
 const SiteSettingsContext = createContext<SiteContextValue | null>(null);
+type PublicCatalog = { destinations: Destination[]; packages: TourPackage[] };
+const CatalogContext = createContext<PublicCatalog>({ destinations: [], packages: [] });
+export const useCatalog = () => useContext(CatalogContext);
 
 export function SiteSettingsProvider({
   value,
+  catalog,
   children,
 }: {
   value?: SiteSettingsData | null;
+  catalog: PublicCatalog;
   children: React.ReactNode;
 }) {
   const data = value || defaultSiteSettings();
@@ -39,7 +45,7 @@ export function SiteSettingsProvider({
 
   return (
     <SiteSettingsContext.Provider value={ctx}>
-      {children}
+      <CatalogContext.Provider value={catalog}>{children}</CatalogContext.Provider>
     </SiteSettingsContext.Provider>
   );
 }
